@@ -6,6 +6,12 @@
 - 词库：19 个分类 / **967 本词书**（数据源 lilinji/English，按需拉，**不打包进仓库**）
 - UI：Liquid Glass（毛玻璃 + 动态渐变底图 + 弹簧动效 + 完整深色模式 + 降级）
 - 可部署到任意静态托管；已带 GitHub Pages 工作流
+- **线上地址：[https://fanggafa.github.io/WordLens/](https://fanggafa.github.io/WordLens/)**
+
+> ⚠️ **必须带 `#` 访问子页**：GitHub Pages 不支持 rewrite，
+> `https://fanggafa.github.io/WordLens/vault` 这种地址一定 404，
+> 正确形式是 `https://fanggafa.github.io/WordLens/#/vault/c05/c05-001`。
+> 根地址不带 `#` 是正常的（它直接返回 `index.html`）。
 
 > **装到手机桌面**：iPhone 用 **Safari** → 分享 → 「添加到主屏幕」；
 > Android 用 **Chrome** → 菜单 → 「安装应用」。装完是全屏、可离线。

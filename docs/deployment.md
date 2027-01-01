@@ -44,13 +44,32 @@ PORT=8080 npm run dev  # 端口被占时换一个
 
 仓库已带 `.github/workflows/deploy-pages.yml`，合并进 `main` 就自动部署。
 
-**一次性设置**（只需做一次）：
+**当前状态：已部署** —— <https://fanggafa.github.io/WordLens/>
+
+**一次性设置**（本仓库已做完，新仓库照做）：
 
 1. 仓库 Settings → Pages → Source 选 **GitHub Actions**
-2. 第一次 push `main` 后，Actions 里会出现 `Deploy to GitHub Pages`
+2. 首次 push `main` 后，Actions 里会出现 `Deploy to GitHub Pages`
 3. 地址是 `https://<用户名>.github.io/<仓库名>/`
 
-### 3.1 部署内容是一份白名单
+### 3.1 先选 Pages Source，再推代码 —— 顺序不能反
+
+实测走过的弯路（本仓库 run #1~#3 全部失败）：
+
+| 顺序 | 结果 |
+|---|---|
+| 先 push、后开 Pages | 工作流报 `Get Pages site failed: Not Found`，改完设置也不会自动补跑 |
+| 给 `configure-pages` 加 `enablement: true` 想自动开 Pages | 报 `Create Pages site failed. Resource not accessible by integration` —— 建 Pages 站点不是一个普通 `GITHUB_TOKEN` 能干的事 |
+| **先在 Settings 里选 `GitHub Actions`，再 push** | ✅ |
+
+> 开了 Pages 之后，已经失败的那次**不会自动重跑**。要么在 Actions 页点 **Re-run jobs**，
+> 要么推一个空提交（`git commit --allow-empty -m "chore: 重新触发 Pages 部署"`）。
+> 本项目用的是后者，所以 `main` 上会看到一条空提交 —— 它不是噪音，是当时唯一能触发的手段。
+
+> `deploy-pages.yml` 里**已经去掉了** `enablement: true`，并在原处留了原因。
+> 别再加回去：它错误信息指向 REST 文档，看起来像工作流写错，实际是权限边界。
+
+### 3.2 部署内容是一份白名单
 
 `deploy-pages.yml` 里只拷这些进 `_site`：
 
@@ -61,7 +80,7 @@ css/  js/  data/  icons/  vendor/
 
 `tests/ scripts/ docs/ .github/` 都不上 CDN。
 
-### 3.2 为什么用 hash 路由（以及为什么不能改）
+### 3.3 为什么用 hash 路由（以及为什么不能改）
 
 GitHub Pages **不支持 rewrite**：请求 `/vault` 时它去找 `vault` 这个文件，
 找不到就是 404。hash 路由下服务器永远只看到 `index.html`，零配置就能上线。
@@ -70,7 +89,7 @@ GitHub Pages **不支持 rewrite**：请求 `/vault` 时它去找 `vault` 这个
 > `https://x.github.io/wordlens/#/vault/c05/c05-001`。
 > 把 `#` 去掉的链接一定 404，这不是 bug。
 
-### 3.3 子目录部署
+### 3.4 子目录部署
 
 因为所有资源引用都是**相对路径**（`css/glass.css`、`data/catalog.json`，
 不带开头的 `/`），部署到 `https://x.github.io/wordlens/` 这种子目录直接可用，无需配置。

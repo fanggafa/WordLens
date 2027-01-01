@@ -31,12 +31,17 @@ jobs:
           cp -r index.html manifest.webmanifest sw.js css js data icons vendor _site/
           ls -la _site
 
-      # enablement: true 让这个 action 自己去把 Pages 的 Source 切成 GitHub Actions。
-      # 不写它的话，用户得在 Settings → Pages 里手动选一次，否则首次部署直接失败
-      # （报 “Get Pages site failed: Not Found”）—— 而这一步没人会记得。
+      # 不要加 enablement: true。
+      #
+      # 本意是「让 action 自己把 Pages 的 Source 切成 GitHub Actions，省掉手动设置」，
+      # 实测适得其反：仓库刚建、Pages 还没开启时，它会去调
+      # POST /repos/{owner}/{repo}/pages，而 GITHUB_TOKEN 拿不到这个权限，
+      # 直接报 `Create Pages site failed. Resource not accessible by integration`（run #3）。
+      # 那个报错指向的是一堆 REST 文档，看起来像工作流写错了，实际只是权限边界。
+      #
+      # 正确做法：Pages 的 Source 在仓库 Settings → Pages 里一次性选成
+      # “GitHub Actions”（已完成，见 docs/deployment.md §3）。之后这里什么都不用带。
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - uses: actions/upload-pages-artifact@v3
         with:
