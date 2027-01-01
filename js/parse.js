@@ -40,6 +40,34 @@ export function oneLine(meaning) {
   return cleanText(String(meaning || '').replace(/\s*\n+\s*/g, '；'))
 }
 
+/** 行首的词性标记：num. / n. / adj. / vt. / prep. / abbr. …
+ * 限 6 个字母是为了不把句首的英文单词误认成词性。*/
+const POS_LINE_RE = /^([a-zA-Z]{1,6}\.)\s*/
+
+/** 释义 → 义项数组 [{ pos, text }]。
+ *
+ * 为什么要拆：上游词书把每个词性写成一行（num. / n. / adj.），
+ * 直接丢进一个居中容器里时，三行各自居中、长短不一，左边缘就是锯齿。
+ * 拆出词性之后，DOM 能排成「词性一列 + 释义一列」，所有行从同一条线起头。
+ *
+ * 没有词性标记的行也保留（pos 为空串），这样混排时列宽不会跳。*/
+export function splitSenses(meaning) {
+  const lines = String(meaning ?? '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => cleanText(line))
+    .filter(Boolean)
+
+  return lines.map((line) => {
+    const hit = POS_LINE_RE.exec(line)
+    if (!hit) return { pos: '', text: line }
+    const text = line.slice(hit[0].length).trim()
+    // `n.` 后面什么都没有时不算词性，整行按正文处理，否则会显示一个孤立的「n.」
+    if (!text) return { pos: '', text: line }
+    return { pos: hit[1], text }
+  })
+}
+
 function isWordLike(value) {
   const text = cleanText(value)
   return Boolean(text) && WORD_RE.test(text) && /[A-Za-z]{2}/.test(text)

@@ -1,10 +1,11 @@
 # 词镜 WordLens
 
-> 手机优先的英语词库 PWA · 967 本词书 · 点读 · 跟读 · 听写 · 短写 · 间隔复习 · 液态玻璃主题
+> 手机优先的英语词库 PWA · 967 本词书 · 点读 · 跟读 · 听写 · 短写 · 间隔复习 · 纸面词典主题
 
 - 形态：纯静态 HTML/CSS/JS（ESM），**无构建、零运行依赖、无后端、无账号、无 API Key**
 - 词库：19 个分类 / **967 本词书**（数据源 lilinji/English，按需拉，**不打包进仓库**）
-- UI：Liquid Glass（毛玻璃 + 动态渐变底图 + 弹簧动效 + 完整深色模式 + 降级）
+- UI：**纸面词典**（衬线词头 + 朱墨双色 + 顶部索引条 + 编号条目）；
+  面板与弹层保留半透明毛玻璃材质，完整深色模式 + `@supports` 降级
 - 可部署到任意静态托管；已带 GitHub Pages 工作流
 - **线上地址：[https://fanggafa.github.io/WordLens/](https://fanggafa.github.io/WordLens/)**
 
@@ -35,6 +36,8 @@ npm run dev      # http://127.0.0.1:5387（零依赖静态服务器）
 | `npm run check:encoding` | 编码守卫（防中文被写坏） |
 | `npm run check:catalog` | 词库目录 / 学习路径结构校验 |
 | `npm run check:sw` | Service Worker 校验（版本号 + 预缓存清单） |
+| `npm run stamp` | 生成 `js/version.js`（版本 / 短 sha / 构建时间，改版本号后要跑） |
+| `npm run check:version` | 校验 `js/version.js` 与 `package.json` 一致 |
 | `npm run check:tz` | 在 UTC / 东八 / 西八各跑一遍测试（防「本地绿 CI 红」） |
 | `npm run next-version` | 按提交类型推算下个版本号（见 [versioning](docs/versioning.md)） |
 
@@ -106,7 +109,7 @@ npm run dev      # http://127.0.0.1:5387（零依赖静态服务器）
 wordlens/
 ├── index.html              # 唯一 HTML（外壳：顶栏 + #view + TabBar）
 ├── css/
-│   ├── glass.css           # 液态玻璃：材质参数集中在 :root
+│   ├── glass.css           # 纸面词典：颜色 / 规则线 / 字体族 / 圆角集中在 :root
 │   └── base.css            # 布局、排版、无障碍（不写材质）
 ├── js/                     # 16 个 ESM 模块（详见 architecture）
 ├── data/

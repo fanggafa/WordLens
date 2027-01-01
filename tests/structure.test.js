@@ -54,6 +54,24 @@ test('sw.js 的 SW_VERSION 与 package.json 一致', () => {
   assert.equal(found[1], version, '改了版本号必须同步 sw.js，否则用户永远拿旧 JS')
 })
 
+test('js/version.js 的 APP_VERSION 与 package.json 一致', () => {
+  // 这个文件是 scripts/stamp-version.mjs 生成的，供设置页显示「当前跑的是哪一版」。
+  // 忘了重新生成时它会停在旧版本号 —— 而版本行存在的唯一意义就是准确，
+  // 所以宁可让测试红，也不能让它静默漂移。
+  const src = read('js/version.js')
+  const version = JSON.parse(read('package.json')).version
+  const found = /APP_VERSION = '([^']+)'/.exec(src)
+  assert.ok(found, 'js/version.js 里找不到 APP_VERSION')
+  assert.equal(found[1], version, '改了版本号要跑 npm run stamp')
+})
+
+test('设置页展示版本行，且不做成可选（排查旧缓存要用）', () => {
+  const app = read('js/app.js')
+  assert.match(app, /APP_VERSION/, 'app.js 没引用版本常量')
+  assert.match(app, /ver-line/, '设置页缺少版本行')
+  assert.match(app, /copy-version/, '版本信息要能一键复制')
+})
+
 test('sw.js 预缓存了全部 js / css（漏一个就是离线白屏）', () => {
   const sw = read('sw.js')
   const missing = []

@@ -6,18 +6,21 @@
 
 import { loadCatalog } from './catalog.js'
 import { openSheet, confirmSheet, closeSheet, escapeHtml, toast } from './ui.js'
+import { APP_VERSION, APP_SHA, APP_BUILT_AT } from './version.js'
 import * as store from './store.js'
 import * as vault from './vault.js'
 import * as reader from './reader.js'
 import * as today from './today.js'
 import * as review from './review.js'
 
-const TABS = [
-  { id: 'vault', label: '词库', glyph: '📚', path: '#/vault' },
-  { id: 'read', label: '点读', glyph: '🎧', path: '#/read' },
-  { id: 'today', label: '今日', glyph: '🌤', path: '#/today' },
-  { id: 'saved', label: '生词', glyph: '⭐', path: '#/saved' },
-]
+/** ISO 时间 → 本地「2027-01-01 20:24」。
+ * 不能用 toLocaleString：各浏览器输出格式不一致，设置页里那行会忽长忽短。*/
+function formatBuiltAt(iso) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
 
 const state = {
   catalog: null,
@@ -156,7 +159,7 @@ function openSettings() {
     body: `
       <div class="section">
         <div class="section__head"><div class="section__title">本机数据</div></div>
-        <div class="glass glass--flat glass--pad">
+        <div class="note-block">
           <div class="row" style="padding:0">
             <div class="row__main"><div class="row__title">已存生词 / 复习卡</div>
               <div class="row__desc">全部存在浏览器本地，不上传</div></div>
@@ -175,17 +178,32 @@ function openSettings() {
 
       <div class="section">
         <div class="section__head"><div class="section__title">可选：本机批改地址</div></div>
-        <p class="sheet__desc">短写的「批改」按钮会 POST 到地地址。只在你自己的电脑（localhost）上有效，
+        <p class="sheet__desc">短写的「批改」按钮会 POST 到该地址。只在你自己的电脑（localhost）上有效，
         不填就只用「复制批改提示词」。</p>
         <input class="input" id="dsh-endpoint" style="margin-top:8px"
           placeholder="http://localhost:8787/grade" value="${escapeHtml(endpoint)}">
       </div>
 
-      <div class="btn-row" style="margin:18px 0 6px">
-        <button class="btn btn--ghost" data-act="save-settings" style="flex:1">保存</button>
-        <button class="btn btn--danger" data-act="clear-all" style="flex:1">清空本机数据</button>
-      </div>
       <p class="sheet__desc">深色模式跟随系统设置，不提供手动切换。</p>
+    `,
+    // 主操作与版本行都放页脚（固定，不随内容滚动）。
+    // 「保存」原先在正文末尾 —— 设置内容本来就占满一屏，主按钮被推到折叠线以下，
+    // 用户得先滚动才看得见「怎么算保存成功」。版本行同理：
+    // 它要滚到最下面才出现，等于没有。页脚位置也符合两者的性质：
+    // 一个是这一屏的主操作，一个是「关于这次构建」的元信息。
+    footer: `
+      <div class="btn-row">
+        <button class="btn btn--primary" data-act="save-settings" style="flex:1">保存</button>
+        <button class="btn btn--danger" data-act="clear-all" style="flex:1">清空数据</button>
+      </div>
+      <div class="ver-line" id="ver-line">
+        <span class="ver-line__v">v${escapeHtml(APP_VERSION)}</span>
+        <span class="ver-line__sep">·</span>
+        <span class="ver-line__sha">${escapeHtml(APP_SHA)}</span>
+        <span class="ver-line__sep">·</span>
+        <span class="ver-line__at">${escapeHtml(formatBuiltAt(APP_BUILT_AT))}</span>
+        <button class="ver-line__copy" data-act="copy-version">复制</button>
+      </div>
     `,
     onMount: (mask) => {
       mask.addEventListener('click', async (evt) => {
@@ -195,6 +213,17 @@ function openSettings() {
           store.setEndpoint(mask.querySelector('#dsh-endpoint').value)
           closeSheet()
           toast('已保存')
+        }
+        if (act === 'copy-version') {
+          // 报 bug 时最省事的凭证：版本 + sha + 构建时间一次拷走。
+          const text = `WordLens v${APP_VERSION} · ${APP_SHA} · ${formatBuiltAt(APP_BUILT_AT)}`
+          try {
+            await navigator.clipboard.writeText(text)
+            toast('版本信息已复制')
+          } catch (err) {
+            // 剪贴板在非安全上下文不可用，退回「显示出来让用户自己选」
+            toast(text)
+          }
         }
         if (act === 'clear-all') {
           const ok = await confirmSheet({
@@ -213,32 +242,6 @@ function openSettings() {
       })
     },
   })
-}
-
-/* ---------------- TabBar 动态透明 ---------------- */
-
-let lastScroll = 0
-let fadeRaf = 0
-
-function bindScrollFade() {
-  const tabbar = document.querySelector('.tabbar')
-  if (!tabbar) return
-  window.addEventListener(
-    'scroll',
-    () => {
-      if (fadeRaf) return
-      fadeRaf = requestAnimationFrame(() => {
-        fadeRaf = 0
-        const y = window.scrollY
-        const goingDown = y > lastScroll + 4
-        lastScroll = y
-        // 往下滚动时略降不透明度，停下 / 上滚时恢复。
-        // 不做成完全隐藏：TabBar 是主导航，消失会让人觉得页面坏了。
-        tabbar.style.setProperty('--tabbar-fade', goingDown && y > 120 ? '0.72' : '1')
-      })
-    },
-    { passive: true },
-  )
 }
 
 /* ---------------- 启动 ---------------- */
@@ -260,7 +263,6 @@ async function boot() {
   })
 
   store.touchProgress()
-  bindScrollFade()
 
   try {
     state.catalog = await loadCatalog()

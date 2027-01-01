@@ -8,7 +8,7 @@
 wordlens/
 ├── index.html              # 唯一 HTML；外壳（顶栏 + #view + TabBar）
 ├── css/
-│   ├── glass.css           # 液态玻璃：所有材质参数 + 玻璃组件
+│   ├── glass.css           # 纸面词典：主题变量 + 组件外观（保留毛玻璃材质）
 │   └── base.css            # 布局、排版、无障碍（不写材质）
 ├── js/
 │   ├── app.js              # 路由、外壳、设置弹层、TabBar 透明
@@ -144,16 +144,34 @@ hash 路由，`parseRoute()` 是纯函数：
 
 | 资源 | 策略 | 理由 |
 |---|---|---|
-| 外壳（HTML/CSS/JS/目录/图标） | 安装时逐条 `cache.add` 预缓存 | 只有几十 KB，必须离线可开 |
-| 词书原始文件（raw.githubusercontent.com） | CacheFirst + 上限 60 本 | 一本几百 KB，全预缓存会卡住安装 |
+| 外壳（HTML/CSS/JS/目录/图标） | 安装时逐条 `cache.add` 预缓存 + 运行时 **NetworkFirst** | 只有几十 KB，必须离线可开；在线时又要保证拿到最新代码 |
+| 词书原始文件（raw.githubusercontent.com） | **CacheFirst** + 上限 60 本 | 内容几乎不变，重下既慢又费流量；全预缓存会卡住安装 |
 | 导航请求 | 失败时回退 `index.html` | hash 路由下刷新子页只能靠它 |
 
-**缓存名带版本号**（`wordlens-shell-${SW_VERSION}`）：
-没有它的话，固定 cacheName + 长保留期会让用户永久停在旧 JS 上，
-而且很难察觉。`SW_VERSION` 必须与 `package.json` 一致，由 `npm run check:sw` 守着。
+**外壳为什么从 CacheFirst 改成 NetworkFirst（2027-01）**：
+CacheFirst 的隐含前提是「改任何 css/js 都必须同时升 `SW_VERSION`」。
+实际做视觉重构时忘了升版本，SW 一直拿旧缓存 —— 工作区文件名都改了，
+浏览器里看到的还是上一版设计，本地截图也骗人。这种坑不能靠自觉守。
+现在同源资源先走网络、成功就顺手更新缓存，失败才读缓存：在线永远最新，离线仍可打开。
+代价是每次在线打开多一次往返（外壳几百 KB），换来「改了就能看到」。
+
+**缓存名仍带版本号**（`wordlens-shell-${SW_VERSION}`）：
+它的作用从「刷新缓存的唯一手段」降级为「让旧缓存被清掉」，但仍须与
+`package.json` 一致 —— `npm run check:sw` 守着。旧缓存不清会一直占存储，
+且离线时可能读到几个版本前的内容。
 
 **逐条 `cache.add` 而不是 `addAll`**：一条 404 就让整个安装失败的话，
 用户会永远拿不到新版本，排查还特别难。现在单条失败只 `console.warn`。
+
+## 6.1 版本戳（`js/version.js`）
+
+没有构建步骤，浏览器读不到 `package.json` 的 version 与 git 信息。
+所以 `scripts/stamp-version.mjs` 生成一份常量模块，供设置页显示
+「版本 / 短 sha / 构建时间」并支持一键复制 —— 用户报「改了没生效」时，
+这是判断他手上是哪一版的第一条线索。
+
+改了 `package.json` 的 `version` 后必须跑 `npm run stamp`；
+忘了跑会被 `npm run check:version` 与 `tests/structure.test.js` 拦下。
 
 ## 7. 哪些东西故意没做
 

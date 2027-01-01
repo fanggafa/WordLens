@@ -5,7 +5,7 @@
 
 import { getBook, getCategory, loadBookWords, searchBooks } from './catalog.js'
 import { oneLine } from './parse.js'
-import { emptyState, escapeHtml, openSheet, skeleton, toast, tokenize } from './ui.js'
+import { emptyState, escapeHtml, openSheet, sensesHtml, skeleton, toast, tokenize } from './ui.js'
 import { canSpeak, speak } from './speech.js'
 import * as store from './store.js'
 
@@ -17,14 +17,16 @@ export function renderIndex(ctx) {
   const savedCount = store.getSavedList().length
 
   const html = `
-    <div class="glass glass--pad" style="margin-top:4px">
-      <input class="input" id="vault-search" type="search" placeholder="搜词书 / 分类"
-        autocomplete="off" style="min-height:40px">
-      <div class="btn-row" style="margin-top:12px">
-        <span class="chip" style="background:color-mix(in oklab, var(--c-accent) 12%, transparent);color:var(--c-accent)">
-          ${catalog?.totalBooks ?? 0} 本词书
-        </span>
-        <span class="chip" style="background:var(--c-sep)">已存 ${savedCount} 词</span>
+    <div class="catalog-head">
+      <div class="catalog-head__field">
+        <span class="catalog-head__label">检索</span>
+        <input class="input" id="vault-search" type="search" placeholder="词书 / 分类"
+          autocomplete="off">
+      </div>
+      <div class="catalog-head__meta">
+        <span class="mono">${catalog?.totalBooks ?? 0}</span> 本词书
+        <span class="catalog-head__dot">·</span>
+        已存 <span class="mono">${savedCount}</span> 词
       </div>
     </div>
 
@@ -38,9 +40,9 @@ export function renderIndex(ctx) {
       <div class="cat-grid">
         ${categories
           .map(
-            (cat) => `<button class="cat-card glass" data-go="#/vault/${cat.id}">
-              <div class="cat-card__name">${escapeHtml(cat.name)}</div>
-              <div class="cat-card__meta">${cat.count} 本</div>
+            (cat) => `<button class="cat-card" data-go="#/vault/${cat.id}">
+              <span class="cat-card__name">${escapeHtml(cat.name)}</span>
+              <span class="cat-card__meta">${cat.count} 本</span>
             </button>`,
           )
           .join('')}
@@ -74,14 +76,14 @@ export function renderIndex(ctx) {
           </div>
           ${
             hits.length
-              ? `<div class="list glass glass--flat">${hits
+              ? `<div class="list">${hits
                   .map(
                     ({ category, book }) => `<button class="row" data-go="#/vault/${category.id}/${book.id}">
                       <div class="row__main">
                         <div class="row__title">${escapeHtml(book.name)}</div>
                         <div class="row__desc">${escapeHtml(category.name)}</div>
                       </div>
-                      <div class="row__tail">›</div>
+                      <div class="row__tail">→</div>
                     </button>`,
                   )
                   .join('')}</div>`
@@ -103,14 +105,12 @@ export function renderCategory(ctx, catId) {
   }
 
   const html = `
-    <div class="glass glass--pad" style="margin-top:4px">
-      <div style="font-size:15px;font-weight:700">${escapeHtml(category.name)}</div>
-      <div class="text-dim" style="font-size:12.5px;margin-top:2px">
-        ${escapeHtml(category.dir)} · ${category.count} 本词书
-      </div>
+    <div class="doc-head">
+      <div class="doc-head__title">${escapeHtml(category.name)}</div>
+      <div class="doc-head__meta">${escapeHtml(category.dir)} · ${category.count} 本词书</div>
     </div>
     <div class="section">
-      <div class="list glass glass--flat">
+      <div class="list">
         ${category.books
           .map(
             (book) => `<button class="row" data-go="#/vault/${category.id}/${book.id}">
@@ -118,7 +118,7 @@ export function renderCategory(ctx, catId) {
                 <div class="row__title">${escapeHtml(book.name)}</div>
                 <div class="row__desc">${escapeHtml(book.ext.toUpperCase())}${book.size ? ` · ${formatSize(book.size)}` : ''}</div>
               </div>
-              <div class="row__tail">›</div>
+              <div class="row__tail">→</div>
             </button>`,
           )
           .join('')}
@@ -126,7 +126,9 @@ export function renderCategory(ctx, catId) {
     </div>
   `
 
-  return { title: category.name, sub: `${category.count} 本词书`, html }
+  // 刊头放「位置」，doc-head 放「条目」—— 两处各写一次分类名会让人以为标题写重了。
+  // 这也让放大后的刊头标题真正有用：它告诉你现在在哪一层。
+  return { title: '分类', sub: `${category.name} · ${category.count} 本词书`, html }
 }
 
 function formatSize(bytes) {
@@ -145,17 +147,17 @@ export function renderBook(ctx, catId, bookId) {
   const { category, book } = found
 
   const html = `
-    <div class="glass glass--pad" style="margin-top:4px">
-      <div style="font-size:15px;font-weight:700;line-height:1.35" class="break-anywhere">${escapeHtml(book.name)}</div>
-      <div class="text-dim" style="font-size:12.5px;margin-top:2px">
-        ${escapeHtml(category.name)} · <span id="count-label">拉取中…</span>
-      </div>
-      <div class="btn-row" style="margin-top:12px">
+    <div class="doc-head">
+      <div class="doc-head__title break-anywhere">${escapeHtml(book.name)}</div>
+      <div class="doc-head__meta">${escapeHtml(category.name)} · <span id="count-label">拉取中…</span></div>
+      <div class="doc-head__actions">
         <button class="btn btn--primary btn--sm" data-act="open-cards">卡片模式</button>
         <button class="btn btn--ghost btn--sm" data-act="reload-book">重新拉取</button>
       </div>
-      <input class="input" id="word-filter" type="search" placeholder="在本节内筛词"
-        autocomplete="off" style="min-height:38px;margin-top:10px" hidden>
+      <div class="doc-head__field">
+        <input class="input" id="word-filter" type="search" placeholder="在本节内筛词"
+          autocomplete="off" hidden>
+      </div>
     </div>
     <div class="section" id="word-area">${skeleton(8)}</div>
   `
@@ -172,13 +174,13 @@ export function renderBook(ctx, catId, bookId) {
         area.innerHTML = emptyState('没有匹配的词条', '清空筛选或换一本词书')
         return
       }
-      area.innerHTML = `<div class="list glass glass--flat">
+      area.innerHTML = `<div class="list">
         ${filtered
           .map(
             (entry, i) => `<button class="word-row" data-word-index="${i}">
               <div class="word-row__main">
                 <div class="word-row__word">${escapeHtml(entry.word)}${
-                  store.findSaved(entry.word) ? ' <span class="text-ok" style="font-size:11px">✓</span>' : ''
+                  store.findSaved(entry.word) ? ' <span class="text-ok" style="font-size:10px">✓</span>' : ''
                 }</div>
                 <div class="word-row__meaning">${escapeHtml(oneLine(entry.meaning))}</div>
               </div>
@@ -231,7 +233,10 @@ export function renderBook(ctx, catId, bookId) {
     load()
   }
 
-  return { title: book.name, sub: category.name, html, mount }
+  // 书名只在 doc-head 出现一次（它能换行，写全）；刊头退成所属分类。
+  // 之前两处都写书名，刊头那行被 ellipsis 截成「北京版/北京版一年级…」——
+  // 截断的书名比没有更糟，用户以为加载错了。
+  return { title: category.name, sub: `${book.ext.toUpperCase()} · 词表`, html, mount }
 }
 
 /* ---------------- 词条弹层 ---------------- */
@@ -244,7 +249,7 @@ export function openWordSheet(entry, source, ctx = {}) {
     <div style="text-align:center;padding:6px 0 12px">
       <div style="font-size:26px;font-weight:750;overflow-wrap:anywhere">${escapeHtml(entry.word)}</div>
       ${entry.phonetic ? `<div class="text-dim" style="margin-top:4px">${escapeHtml(entry.phonetic)}</div>` : ''}
-      <div style="margin-top:10px;white-space:pre-wrap;line-height:1.6" class="break-anywhere">${escapeHtml(entry.meaning || '')}</div>
+      <div class="senses-slot">${sensesHtml(entry.meaning) || '<span class="text-dim">（无释义）</span>'}</div>
       ${entry.example ? `<div class="flip__example" style="text-align:left">${escapeHtml(entry.example)}</div>` : ''}
     </div>
     <div class="btn-row">
@@ -325,14 +330,14 @@ export function renderCards(ctx, catId, bookId) {
         <div class="flip-stage">
           <div class="flip ${flipped ? 'is-back' : ''}" id="flip" role="button" tabindex="0"
             aria-label="点按翻面：${escapeHtml(entry.word)}">
-            <div class="flip__face glass glass--strong">
+            <div class="flip__face">
               <div class="flip__word">${escapeHtml(entry.word)}</div>
               <div class="text-dim" style="font-size:12px">点一下看释义</div>
             </div>
-            <div class="flip__face flip__face--back glass glass--strong">
+            <div class="flip__face flip__face--back">
               <div class="flip__word" style="font-size:24px">${escapeHtml(entry.word)}</div>
               ${entry.phonetic ? `<div class="flip__phon">${escapeHtml(entry.phonetic)}</div>` : ''}
-              <div class="flip__meaning">${escapeHtml(entry.meaning || '（无释义）')}</div>
+              <div class="flip__meaning">${sensesHtml(entry.meaning) || '<span class="text-dim">（无释义）</span>'}</div>
               ${entry.example ? `<div class="flip__example">${escapeHtml(entry.example)}</div>` : ''}
             </div>
           </div>

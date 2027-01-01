@@ -1,7 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { cleanText, dedupe, detectHeader, inferColumns, oneLine, parseSheetRows, parseTxt } from '../js/parse.js'
+import {
+  cleanText,
+  dedupe,
+  detectHeader,
+  inferColumns,
+  oneLine,
+  parseSheetRows,
+  parseTxt,
+  splitSenses,
+} from '../js/parse.js'
 
 // 样本都是上游真实表格的形状，不是我编的：
 // ① 四级高频词 2000：有表头 4 列
@@ -127,6 +136,54 @@ test('dedupe 按小写去重，保留第一条', () => {
 
 test('oneLine 把多行释义压成一行用分号连', () => {
   assert.equal(oneLine('vt. 使旋转\nvi. 旋转'), 'vt. 使旋转；vi. 旋转')
+})
+
+/* splitSenses 是释义对齐的基础：只有把词性单独拆出来，
+ * DOM 才能排成「词性一列 + 释义一列」。拆错的话，界面上就是左缘参差。*/
+test('splitSenses 把每个词性拆成一条义项', () => {
+  const senses = splitSenses('num. 第十四\nn. 第十四；十四分之一\nadj. 第十四的')
+  assert.deepEqual(
+    senses.map((s) => s.pos),
+    ['num.', 'n.', 'adj.'],
+  )
+  assert.equal(senses[0].text, '第十四')
+  assert.equal(senses[2].text, '第十四的')
+})
+
+test('splitSenses 对没有词性的行留空 pos（列宽才不跳）', () => {
+  const senses = splitSenses('vt. 使旋转\n另起一行的说明')
+  assert.equal(senses.length, 2)
+  assert.equal(senses[1].pos, '')
+  assert.equal(senses[1].text, '另起一行的说明')
+})
+
+test('splitSenses 不会把句首英文单词当词性', () => {
+  // 超过 6 个字母的必然不是词性标记；`is` 这种两字母的也不算（必须带点）
+  const senses = splitSenses('something went wrong')
+  assert.equal(senses[0].pos, '')
+  assert.equal(senses[0].text, 'something went wrong')
+})
+
+test('splitSenses 只有词性没有内容时整行按正文处理（不显示孤立「n.」）', () => {
+  const senses = splitSenses('n.')
+  assert.equal(senses.length, 1)
+  assert.equal(senses[0].pos, '')
+  assert.equal(senses[0].text, 'n.')
+})
+
+test('splitSenses 吞掉空行与 CRLF', () => {
+  const senses = splitSenses('a. 一\r\n\r\n  \r\nb. 二')
+  assert.equal(senses.length, 2)
+  assert.deepEqual(
+    senses.map((s) => s.pos),
+    ['a.', 'b.'],
+  )
+})
+
+test('splitSenses 对空释义返回空数组', () => {
+  assert.deepEqual(splitSenses(''), [])
+  assert.deepEqual(splitSenses(null), [])
+  assert.deepEqual(splitSenses('   \n  '), [])
 })
 
 test('cleanText 吃掉不间断空格与多余空白', () => {

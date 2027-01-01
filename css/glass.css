@@ -1,429 +1,787 @@
-/* glass.css —— Liquid Glass 主题：全部材质参数 + 玻璃组件。
+/* glass.css —— 主题层：色彩、材质、组件外观。
  *
- * 设计原则（对应 PRD §4）：
- * 1. 参数集中：模糊半径、透明度、高光强度、圆角全在 :root，组件只引用变量。
- * 2. 层次靠「叠」不靠「描边」：底图渐变 → 光斑层 → 玻璃面板，三层叠加才有深度。
- * 3. 必须能降级：不支持 backdrop-filter 时回退到半透明纯色，不能直接隐掉。
+ * ⚠️ 文件名沿用 glass.css（sw.js 的 SHELL 与 tests/structure.test.js 都引用这个名字），
+ * 但视觉语言已从「液态玻璃」改为「纸面词典（Paper Lexicon）」。改名的成本大于收益，
+ * 所以名字留着，内容与注释都按新主题写。
  *
- * 性能约束（PRD §7）：backdrop-filter 的开销与「面积 × 层数」成正比。
- * 所以只给「看得见背景的大块」加材质（卡片、导航、弹层），
- * 不给每个 chip / 每个列表行都加 —— 那会把低端机拉到 20fps。*/
+ * 为什么换掉液态玻璃：
+ * 前版是「悬浮胶囊 TabBar + 两列大圆角磨砂卡 + 紫粉渐变」，与常见的移动端 H5 模板
+ * 结构几乎一致 —— 换色、换圆角都只是同一种骨架的变体，用户分辨不出来。
+ * 新版的做法是换骨架而不是换皮：
+ *   1. 导航从底部悬浮胶囊改为**顶部索引条**（文字 + 序号 + 下划线）。
+ *   2. 分类从「卡片网格」改为**编号条目**（CSS 计数器，不带边框不做卡）。
+ *   3. 强调色从紫粉渐变改为**朱墨双色**（印泥红 + 墨绿），全局禁用渐变按钮。
+ *   4. 英文词头用衬线体、数字与标签用等宽体，界面元素比词本身更安静。
+ *   5. 玻璃材质只保留在真正需要「浮起来」的层（弹层、Toast），不再是全场主角。
+ *
+ * 参数集中原则不变：颜色、规则线、字体族、圆角全在 :root，组件只引用变量。*/
 
 :root {
-  /* ---- 材质参数 ---- */
-  --glass-blur: 18px;
-  --glass-sat: 180%;
-  --glass-bg: rgba(255, 255, 255, 0.55);
-  --glass-bg-strong: rgba(255, 255, 255, 0.78);
-  --glass-border: rgba(255, 255, 255, 0.7);
-  --glass-highlight: rgba(255, 255, 255, 0.9);
-  --glass-shadow: 0 10px 30px rgba(23, 32, 64, 0.12);
-  --glass-shadow-lift: 0 16px 40px rgba(23, 32, 64, 0.2);
+  /* ---- 字体族 ----
+   * 衬线管英文与数字（词典的「正文」），无衬线管中文界面文字，
+   * 等宽管标签、计数、时间 —— 三者界限分明是这个主题的主要识别点。*/
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Songti SC', 'Source Han Serif SC',
+    'Noto Serif SC', Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI',
+    system-ui, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
 
-  /* ---- 圆角 ---- */
-  --radius-lg: 24px;
-  --radius-md: 18px;
-  --radius-sm: 12px;
-  --radius-pill: 999px;
+  /* ---- 版心 ---- */
+  --maxw: 640px;
+  --gutter: 22px;
 
-  /* ---- 语义色 ---- */
-  --c-bg: #eef1fb;
-  --c-text: #18203a;
-  --c-text-dim: #5b6480;
-  --c-sep: rgba(24, 32, 58, 0.1);
-  --c-accent: #5a4ff3;
-  --c-accent-2: #b54bff;
-  --c-ok: #0f9d70;
-  --c-warn: #c77400;
-  --c-bad: #d64545;
-  --c-on-accent: #ffffff;
+  /* ---- 圆角：只留极小值（4/6），不用 12 以上的大圆角 ---- */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
 
-  /* ---- 尺寸 ---- */
-  --tabbar-h: 66px;
-  --maxw: 720px;
+  /* ---- 纸面与墨色 ---- */
+  --c-bg: #f4f1e8;
+  --c-text: #1b1917;
+  --c-text-dim: #6c655a;
+  --c-accent: #9c3a2a;
+  --c-accent-2: #1d5a50;
+  --c-ok: #2c6e49;
+  --c-warn: #8a5a00;
+  --c-bad: #a33228;
+  --c-on-accent: #fbf9f3;
 
-  /* 底图：蓝紫 + 青绿两束光 */
-  --bg-a: #dfe6ff;
-  --bg-b: #f6e8ff;
-  --bg-c: #d8f6f0;
-  --bg-d: #fdf3e2;
+  --rule: rgba(27, 25, 23, 0.22);
+  --rule-soft: rgba(27, 25, 23, 0.1);
+  --c-sep: rgba(27, 25, 23, 0.12);
+
+  /* 纸面叠色：用于「凹陷」区块（如弹层里的引用块） */
+  --paper-tint: rgba(27, 25, 23, 0.035);
+
+  /* 底图三色：暖砂 / 灰绿 / 陶土。
+   * PRD §4 要求「动态渐变底图」，但紫粉双色正是与参考项目撞脸的地方，
+   * 所以换成一组长在纸面色系里的低饱和色 —— 有渐变层次，不做霓虹。*/
+  --tint-a: #e9e2cd;
+  --tint-b: #dfe5d8;
+  --tint-c: #ecdfd4;
+
+  /* 玻璃只服务弹层与 Toast，参数保留但调弱 */
+  --glass-blur: 14px;
+  --glass-sat: 130%;
+  --glass-bg: rgba(250, 248, 242, 0.9);
+  /* 玻璃底的实色版本：弹层页脚要完全挡住滚进来的正文，
+   * 用 0.9 透明度的 --glass-bg 会透出半行灰字（截图实测）。
+   * 取的就是 --glass-bg 那个颜色的 100% 版本，所以换上去看不出色差。*/
+  --glass-solid: #faf8f2;
+  --glass-border: rgba(27, 25, 23, 0.16);
+  --glass-shadow-lift: 0 -2px 40px rgba(27, 25, 23, 0.18);
 }
 
-/* 深色不是把浅色反相，而是重新调一组低饱和底图 ——
- * 直接把 #eef1fb 翻成 #111 会让玻璃面板发灰发脏 */
+/* 深色不是把浅色反相：纸面变炭黑，墨色变暖白，避免玻璃层发灰发脏 */
 @media (prefers-color-scheme: dark) {
   :root {
-    --glass-bg: rgba(28, 32, 48, 0.55);
-    --glass-bg-strong: rgba(32, 37, 56, 0.82);
-    --glass-border: rgba(255, 255, 255, 0.14);
-    --glass-highlight: rgba(255, 255, 255, 0.22);
-    --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-    --glass-shadow-lift: 0 16px 44px rgba(0, 0, 0, 0.55);
+    --c-bg: #131210;
+    --c-text: #ece6d9;
+    --c-text-dim: #9a9287;
+    --c-accent: #d9795f;
+    --c-accent-2: #6dbfae;
+    --c-ok: #6bbf8a;
+    --c-warn: #d8a44a;
+    --c-bad: #e0806f;
+    --c-on-accent: #14120f;
 
-    --c-bg: #0b0e18;
-    --c-text: #eceffa;
-    --c-text-dim: #9aa3bd;
-    --c-sep: rgba(255, 255, 255, 0.1);
-    --c-accent: #8f86ff;
-    --c-accent-2: #d78bff;
-    --c-ok: #3ecf9a;
-    --c-warn: #ffb54d;
-    --c-bad: #ff7b7b;
-    --c-on-accent: #0b0e18;
+    --rule: rgba(236, 230, 217, 0.24);
+    --rule-soft: rgba(236, 230, 217, 0.11);
+    --c-sep: rgba(236, 230, 217, 0.13);
+    --paper-tint: rgba(236, 230, 217, 0.05);
 
-    --bg-a: #101a3a;
-    --bg-b: #24143a;
-    --bg-c: #062a2c;
-    --bg-d: #2a1a10;
+    --tint-a: #1b1a15;
+    --tint-b: #16211d;
+    --tint-c: #241a16;
+
+    --glass-bg: rgba(26, 24, 20, 0.92);
+    --glass-solid: #1a1814;
+    --glass-border: rgba(236, 230, 217, 0.18);
+    --glass-shadow-lift: 0 -2px 40px rgba(0, 0, 0, 0.6);
   }
 }
 
-/* 手动主题覆盖（设置里切「浅色 / 深色 / 跟系统」）*/
+/* 手动主题覆盖（保留给「跟系统 / 强制浅 / 强制深」三种状态） */
 html[data-theme='light'] {
-  --glass-bg: rgba(255, 255, 255, 0.55);
-  --glass-bg-strong: rgba(255, 255, 255, 0.78);
-  --glass-border: rgba(255, 255, 255, 0.7);
-  --glass-highlight: rgba(255, 255, 255, 0.9);
-  --glass-shadow: 0 10px 30px rgba(23, 32, 64, 0.12);
-  --glass-shadow-lift: 0 16px 40px rgba(23, 32, 64, 0.2);
-  --c-bg: #eef1fb;
-  --c-text: #18203a;
-  --c-text-dim: #5b6480;
-  --c-sep: rgba(24, 32, 58, 0.1);
-  --c-accent: #5a4ff3;
-  --c-accent-2: #b54bff;
-  --c-ok: #0f9d70;
-  --c-warn: #c77400;
-  --c-bad: #d64545;
-  --c-on-accent: #ffffff;
-  --bg-a: #dfe6ff;
-  --bg-b: #f6e8ff;
-  --bg-c: #d8f6f0;
-  --bg-d: #fdf3e2;
+  --c-bg: #f4f1e8;
+  --c-text: #1b1917;
+  --c-text-dim: #6c655a;
+  --c-accent: #9c3a2a;
+  --c-accent-2: #1d5a50;
+  --c-ok: #2c6e49;
+  --c-warn: #8a5a00;
+  --c-bad: #a33228;
+  --c-on-accent: #fbf9f3;
+  --rule: rgba(27, 25, 23, 0.22);
+  --rule-soft: rgba(27, 25, 23, 0.1);
+  --c-sep: rgba(27, 25, 23, 0.12);
+  --paper-tint: rgba(27, 25, 23, 0.035);
+  --tint-a: #e9e2cd;
+  --tint-b: #dfe5d8;
+  --tint-c: #ecdfd4;
+  --glass-bg: rgba(250, 248, 242, 0.9);
+  --glass-solid: #faf8f2;
+  --glass-border: rgba(27, 25, 23, 0.16);
 }
 
 html[data-theme='dark'] {
-  --glass-bg: rgba(28, 32, 48, 0.55);
-  --glass-bg-strong: rgba(32, 37, 56, 0.82);
-  --glass-border: rgba(255, 255, 255, 0.14);
-  --glass-highlight: rgba(255, 255, 255, 0.22);
-  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  --glass-shadow-lift: 0 16px 44px rgba(0, 0, 0, 0.55);
-  --c-bg: #0b0e18;
-  --c-text: #eceffa;
-  --c-text-dim: #9aa3bd;
-  --c-sep: rgba(255, 255, 255, 0.1);
-  --c-accent: #8f86ff;
-  --c-accent-2: #d78bff;
-  --c-ok: #3ecf9a;
-  --c-warn: #ffb54d;
-  --c-bad: #ff7b7b;
-  --c-on-accent: #0b0e18;
-  --bg-a: #101a3a;
-  --bg-b: #24143a;
-  --bg-c: #062a2c;
-  --bg-d: #2a1a10;
+  --c-bg: #131210;
+  --c-text: #ece6d9;
+  --c-text-dim: #9a9287;
+  --c-accent: #d9795f;
+  --c-accent-2: #6dbfae;
+  --c-ok: #6bbf8a;
+  --c-warn: #d8a44a;
+  --c-bad: #e0806f;
+  --c-on-accent: #14120f;
+  --rule: rgba(236, 230, 217, 0.24);
+  --rule-soft: rgba(236, 230, 217, 0.11);
+  --c-sep: rgba(236, 230, 217, 0.13);
+  --paper-tint: rgba(236, 230, 217, 0.05);
+  --tint-a: #1b1a15;
+  --tint-b: #16211d;
+  --tint-c: #241a16;
+  --glass-bg: rgba(26, 24, 20, 0.92);
+  --glass-solid: #1a1814;
+  --glass-border: rgba(236, 230, 217, 0.18);
 }
 
-/* ---------- 动态底图 ----------
- * 固定定位 + 不参与滚动：底图跟着页面走会每帧重绘。
- * 动画只改 transform / opacity，能走合成层。*/
-body::before,
-body::after {
+/* ---------- 纸面与底图 ----------
+ * 两层固定定位的伪元素：
+ *   ::before = 三束极淡的暖色晕染，满足 PRD §4「动态渐变底图」；
+ *   ::after  = 纤维噪点，把渐变从「塑料」拉回「纸」。
+ *
+ * 为什么不用大面积 backdrop-filter 做深度：模糊的开销 ≈ 面积 × 层数，
+ * 铺满全屏的模糊会让低端机掉到 20fps。深度改由「描边 + 纸色叠层」表达。
+ * 动画只动 transform，且是 60s 一轮，肉眼几乎察觉不到位移，但能走合成层。*/
+body::before {
   content: '';
   position: fixed;
-  inset: -20%;
+  inset: -15%;
   z-index: -2;
   pointer-events: none;
   background:
-    radial-gradient(45% 40% at 18% 12%, var(--bg-a) 0%, transparent 68%),
-    radial-gradient(40% 38% at 82% 20%, var(--bg-b) 0%, transparent 70%),
-    radial-gradient(50% 45% at 25% 88%, var(--bg-c) 0%, transparent 72%),
-    radial-gradient(42% 40% at 78% 82%, var(--bg-d) 0%, transparent 70%),
+    radial-gradient(48% 42% at 16% 10%, var(--tint-a) 0%, transparent 70%),
+    radial-gradient(44% 40% at 84% 24%, var(--tint-b) 0%, transparent 72%),
+    radial-gradient(52% 46% at 34% 92%, var(--tint-c) 0%, transparent 74%),
     var(--c-bg);
-  animation: bg-drift 36s ease-in-out infinite alternate;
+  animation: paper-drift 60s ease-in-out infinite alternate;
 }
 
-/* 第二层：极淡噪点，让大面积渐变不至于「塑料」*/
 body::after {
-  z-index: -1;
+  content: '';
+  position: fixed;
   inset: 0;
-  opacity: 0.35;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.5) 0.5px, transparent 0.5px);
-  background-size: 3px 3px;
-  animation: none;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.6;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23p)' opacity='0.05'/%3E%3C/svg%3E");
 }
 
-@keyframes bg-drift {
+@keyframes paper-drift {
   from {
     transform: translate3d(0, 0, 0) scale(1);
   }
   to {
-    transform: translate3d(-2%, 1.5%, 0) scale(1.06);
+    transform: translate3d(-1.5%, 1%, 0) scale(1.04);
   }
 }
 
-/* ---------- 玻璃基础件 ----------*/
-.glass {
-  position: relative;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-  background-clip: padding-box;
+/* ---------- 刊头 ----------
+ * 静态，不 sticky：它有两行，压在 667px 高的屏幕上会吃掉 15% 的阅读区。
+ * 需要常驻的是下面的索引条。*/
+.app-header {
+  padding: calc(12px + env(safe-area-inset-top, 0px)) var(--gutter) 0;
+  border-bottom: 1px solid var(--rule);
 }
 
-/* 边缘高光：用渐变叠一层，比 border 亮边自然，且不占布局 */
+/* 内容与 .app-main 同宽：宽屏下刊头不能比正文更宽 */
+@media (min-width: 720px) {
+  .app-header {
+    padding-left: calc(max(0px, (100% - var(--maxw)) / 2) + 32px);
+    padding-right: calc(max(0px, (100% - var(--maxw)) / 2) + 32px);
+  }
+}
+
+.app-header__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 13px;
+}
+
+.app-header__titles {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 眉标：固定品牌行，不由路由改写 —— 它是刊头的一部分，不是页面标题。
+ * 9px / 0.3em 太浅（深色下几乎看不见），调到 10.5px / 0.22em。*/
+.app-header__titles::before {
+  content: 'WORDLENS · 词镜';
+  display: block;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  color: var(--c-text-dim);
+  margin-bottom: 6px;
+}
+
+/* 页面标题用衬线：中文衬线在 iOS/macOS 上落到宋体，与英文词头天然一致。
+ * 26px 是「一屏只有它一个标题」时的合适尺寸 —— 22px 在 375px 下偏弱，
+ * 与下面的等宽元信息行拉不开层级。*/
+.app-header__title {
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.24;
+  letter-spacing: 0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-header__sub {
+  display: block;
+  margin-top: 5px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--c-text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 宽屏再上一档：窗口变宽时标题不能还是手机尺寸 */
+@media (min-width: 720px) {
+  .app-header__title {
+    font-size: 29px;
+  }
+}
+
+/* ---------- 方钮（返回 / 设置 / 删除）----------
+ * 方形描边小钮。不用圆形 + 阴影，那是「悬浮控件」的语言，
+ * 与纸面主题冲突。*/
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1;
+  color: var(--c-text-dim);
+  background: transparent;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.icon-btn:active {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+
+/* ⚠️ 必须显式写这条：给 .icon-btn 加了 display 之后，
+ * 浏览器默认的 [hidden] { display: none } 会被它盖掉 ——
+ * 结果返回到根页面也显示「‹」（前版截图里就有这个 bug）。*/
+.icon-btn[hidden] {
+  display: none;
+}
+
+/* ---------- 顶部索引条 ----------
+ * 四个 Tab 是「书的部目」：序号 + 名称 + 当前页下划线。
+ * 它 sticky 在顶部，滚动时始终可见，替代原来的底部悬浮胶囊。*/
+.tabbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  gap: 0;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  background: color-mix(in srgb, var(--c-bg) 94%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(120%);
+  border-bottom: 1px solid var(--rule);
+}
+
+.tab {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 0 9px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--c-text-dim);
+  white-space: nowrap;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.tab__idx {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+  margin-right: 5px;
+}
+
+.tab[aria-current='page'] {
+  color: var(--c-text);
+  border-bottom-color: var(--c-accent);
+}
+
+.tab[aria-current='page'] .tab__idx {
+  color: var(--c-accent);
+  opacity: 1;
+}
+
+/* 卡片模式是沉浸页：藏掉刊头与索引条，由页面自己的 ✕ 负责退出 */
+body.is-bare .app-header,
+body.is-bare .tabbar {
+  display: none;
+}
+
+/* ---------- 面板 ----------
+ * PRD §4 的材质要求保留：半透明 + backdrop-filter 模糊 + 边缘高光。
+ * 但骨架换成「硬边纸卡」—— 小圆角、细描边、没有投影与光晕，
+ * 与「大圆角 + 厚重投影」的卡片语言区分开。*/
+.glass {
+  position: relative;
+  background: color-mix(in srgb, var(--c-bg) 78%, transparent);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  -webkit-backdrop-filter: blur(10px) saturate(115%);
+  backdrop-filter: blur(10px) saturate(115%);
+  overflow: hidden;
+}
+
+/* 边缘高光：右上角一道极淡的斜向亮线，模拟纸被光打到的偏光面 */
 .glass::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(
-    150deg,
-    var(--glass-highlight) 0%,
-    transparent 28%,
-    transparent 62%,
-    rgba(255, 255, 255, 0.08) 100%
-  );
-  opacity: 0.55;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.55) 0%, transparent 34%);
+  opacity: 0.5;
 }
 
 .glass--strong {
-  background: var(--glass-bg-strong);
+  background: color-mix(in srgb, var(--c-bg) 90%, transparent);
 }
 
+/* .glass--flat = 纯容器：列表、统计这类不需要边框的组，
+ * 模板里普遍写成 `class="list glass glass--flat"`，这里把它还原成裸容器。*/
 .glass--flat {
-  box-shadow: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  /* 列表铺满整屏，加模糊就是给最长的那块加开销，收益为零 */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overflow: visible;
+}
+
+.glass--flat::before {
+  display: none;
 }
 
 .glass--pad {
   padding: 16px;
 }
 
-/* 不支持 backdrop-filter 时的降级：不模糊但保留半透明层次。
- * 不能直接隐藏 —— 那会让整个界面变白底黑字，玻璃感全部消失。*/
+/* 不支持 backdrop-filter 时不影响可读性 —— 本主题只在弹层用模糊，
+ * 降级就是「不透明纸色」，本来就看得清。*/
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass,
-  .app-header,
-  .tabbar {
-    background: var(--glass-bg-strong);
+  .tabbar,
+  .sheet {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+    background: var(--c-bg);
   }
 
-  .glass::before,
+  .sheet {
+    background: color-mix(in srgb, var(--c-bg) 96%, var(--c-text) 4%);
+  }
+
   body::after {
     display: none;
   }
 }
 
-/* ---------- 顶栏 ----------*/
-.app-header {
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  backdrop-filter: blur(14px) saturate(160%);
-  border-bottom: 1px solid var(--glass-border);
+/* ---------- 按钮 ----------
+ * 方形描边。主按钮是实心朱墨，次按钮是描边，都没有渐变与光晕。
+ * 高度 42 / 34：低于这个尺寸手指点不准（iOS HIG 44pt 的下限附近）。*/
+.btn {
+  border-radius: var(--radius-sm);
 }
 
-.icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-  border-radius: var(--radius-pill);
-  font-size: 17px;
-  line-height: 1;
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  transition: transform 0.12s ease;
-}
-
-.icon-btn:active {
-  transform: scale(0.92);
-}
-
-/* ---------- 底部悬浮胶囊 TabBar ----------*/
-.tabbar {
-  position: fixed;
-  left: 50%;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  z-index: 40;
-  display: flex;
-  gap: 2px;
-  padding: 6px;
-  width: min(calc(100% - 24px), 420px);
-  border-radius: var(--radius-pill);
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow-lift);
-  -webkit-backdrop-filter: blur(20px) saturate(200%);
-  backdrop-filter: blur(20px) saturate(200%);
-  /* 滚动时靠 JS 改这个变量做动态透明（见 app.js 的 bindScrollFade）*/
-  --tabbar-fade: 1;
-  opacity: var(--tabbar-fade);
-  transition: opacity 0.2s ease;
-}
-
-.tab {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 6px 0 4px;
-  border-radius: var(--radius-pill);
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--c-text-dim);
-  transition: color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
-}
-
-.tab__glyph {
-  font-size: 18px;
-  line-height: 1.1;
-}
-
-.tab[aria-current='page'] {
-  color: var(--c-accent);
-  background: color-mix(in oklab, var(--c-accent) 12%, transparent);
-}
-
-.tab:active {
-  transform: scale(0.94);
-}
-
-/* ---------- 输入框材质 ----------
- * 只写 padding / 圆角的话输入框会退回浏览器原生样子（白底 + 黑边），
- * 在毛玻璃面板里像一块贴上去的纸。背景与边框属于材质，所以放这个文件。*/
-.input {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  color: var(--c-text);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  outline: none;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
-}
-
-.input::placeholder {
-  color: var(--c-text-dim);
-  opacity: 0.75;
-}
-
-.input:focus {
-  border-color: color-mix(in oklab, var(--c-accent) 60%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--c-accent) 16%, transparent);
-}
-
-/* 搜索类 input 去掉 Safari 自带的圆角与清除按钮底色 */
-input[type='search'].input {
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-/* ---------- 按钮材质 ----------*/
 .btn--primary {
   color: var(--c-on-accent);
-  background: linear-gradient(145deg, var(--c-accent), var(--c-accent-2));
-  box-shadow: 0 8px 20px color-mix(in oklab, var(--c-accent) 35%, transparent);
+  background: var(--c-text);
+  border-color: var(--c-text);
 }
 
-/* 按压光晕：用更大的一圈投影，不靠 JS */
 .btn--primary:active {
-  box-shadow: 0 4px 12px color-mix(in oklab, var(--c-accent) 45%, transparent),
-    0 0 0 6px color-mix(in oklab, var(--c-accent) 16%, transparent);
+  background: var(--c-accent);
+  border-color: var(--c-accent);
 }
 
 .btn--ghost {
   color: var(--c-text);
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: transparent;
+  border-color: var(--rule);
 }
 
+.btn--ghost:active {
+  border-color: var(--c-text);
+}
+
+/* 已完成的动作：不抢眼，但仍是可点状态 */
 .btn--quiet {
   color: var(--c-accent);
-  background: color-mix(in oklab, var(--c-accent) 10%, transparent);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--c-accent) 45%, transparent);
 }
 
 .btn--danger {
   color: var(--c-bad);
-  background: color-mix(in oklab, var(--c-bad) 12%, transparent);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--c-bad) 45%, transparent);
 }
 
-/* ---------- 列表容器 / 卡片 ----------*/
+/* ---------- 标签 ----------
+ * 方括号 + 等宽小字，像词典的用法标注（[CET-4] / [n.]）。
+ * 不用胶囊填充色块。*/
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 0;
+  border-radius: 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  line-height: 1.7;
+  color: var(--c-text-dim);
+  white-space: nowrap;
+}
+
+.chip::before {
+  content: '[';
+  opacity: 0.5;
+}
+
+.chip::after {
+  content: ']';
+  opacity: 0.5;
+}
+
+/* 带强调色的标签（如「967 本词书」）：只改颜色，不改形状 */
+.chip--accent {
+  color: var(--c-accent);
+}
+
+/* ---------- 列表 ----------
+ * 上下粗规则线 + 行间细分隔线。不用圆角容器、不用投影，
+ * 让列表读起来像排过版的目录，而不是一堆卡片。*/
 .list {
-  overflow: hidden;
-  border-radius: var(--radius-lg);
+  overflow: visible;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
 }
 
-.card {
-  padding: 16px;
-  border-radius: var(--radius-lg);
+.list .row + .row {
+  border-top: 1px solid var(--rule-soft);
 }
 
-/* ---------- 词库：分类格 ----------*/
-.cat-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* ---------- 词库首页：检索 + 计数 ----------*/
+.catalog-head {
+  padding: 4px 0 0;
+}
+
+.catalog-head__field {
+  display: flex;
+  align-items: baseline;
   gap: 10px;
 }
 
-@media (min-width: 560px) {
-  .cat-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.catalog-head__label {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--c-text-dim);
+  text-transform: uppercase;
 }
 
-.cat-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 14px;
-  min-height: 86px;
-  text-align: left;
-  border-radius: var(--radius-md);
-  transition: transform 0.14s ease, box-shadow 0.16s ease;
+.catalog-head__meta {
+  margin-top: 8px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--c-text-dim);
 }
 
-.cat-card:active {
-  transform: scale(0.97);
+.catalog-head__meta .mono {
+  color: var(--c-text);
 }
 
-.cat-card__name {
-  font-size: 14.5px;
-  font-weight: 700;
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
+.catalog-head__dot {
+  margin: 0 6px;
+  opacity: 0.5;
 }
 
-.cat-card__meta {
-  margin-top: auto;
-  font-size: 11.5px;
+/* ---------- 页面题头（分类 / 词书 / 课文）----------
+ * 替代原来的「玻璃卡片抬头」。左侧一条朱线把标题钉在版口上，
+ * 标题下面是等宽小字的信息行 —— 整块读起来像词典的条目头，
+ * 而不是一张浮起来的卡片。*/
+.doc-head {
+  padding: 2px 0 14px 15px;
+  border-left: 2px solid var(--c-accent);
+  border-bottom: 1px solid var(--rule);
+}
+
+.doc-head__title {
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.38;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.doc-head__meta {
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
   color: var(--c-text-dim);
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 词条行 ----------*/
+.doc-head__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 13px;
+}
+
+.doc-head__field {
+  margin-top: 12px;
+}
+
+/* ---------- 课号格（新概念）----------
+ * 课号是等宽数字小格，不是胶囊按钮。
+ * 24 课一排排开，扫读时能顺着数字找到位置。*/
+.lesson-book {
+  padding: 16px 0 4px;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.lesson-book:first-of-type {
+  border-top: 1px solid var(--rule);
+}
+
+.lesson-book__name {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  margin-bottom: 10px;
+}
+
+.lesson-book__note {
+  margin-top: 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  color: var(--c-text-dim);
+}
+
+.lesson-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lesson-no {
+  min-width: 40px;
+  padding: 5px 0;
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--c-text-dim);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.lesson-no:active {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+
+/* ---------- 说明块 ----------
+ * 用于「导入我的教材」「跟读说明」这类需要一点框住的内容。
+ * 只用左侧粗线 + 浅纸色，不用四边框住，避免又变成卡片。*/
+.note-block {
+  padding: 13px 16px;
+  background: var(--paper-tint);
+  border-left: 2px solid var(--rule);
+}
+
+.note-block__title {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.note-block__text {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--c-text-dim);
+}
+
+.note-block__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+/* ---------- 练习按钮行（句型 / 听写 / 短写）----------
+ * 三个等宽格，用竖线分隔，像词典页脚的索引。*/
+.drill-grid {
+  display: flex;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.drill-grid__item {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--c-text);
+  text-align: center;
+}
+
+.drill-grid__item + .drill-grid__item {
+  border-left: 1px solid var(--rule-soft);
+}
+
+.drill-grid__item:active {
+  color: var(--c-accent);
+}
+
+.drill-grid__label {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  color: var(--c-text-dim);
+}
+
+/* ---------- 分类：编号条目 ----------
+ * 把「卡片网格」改成一列编号条目。DOM 没变（仍是 .cat-grid > .cat-card），
+ * 只换呈现：序号由 CSS 计数器生成，等于给目录加了页边码。*/
+.cat-grid {
+  display: block;
+  counter-reset: cat;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.cat-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 12px;
+  width: 100%;
+  padding: 13px 2px;
+  min-height: 0;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--rule-soft);
+  border-radius: 0;
+  background: transparent;
+  transition: background-color 0.14s ease;
+}
+
+.cat-card:last-child {
+  border-bottom: 0;
+}
+
+.cat-card:active {
+  background: var(--paper-tint);
+}
+
+.cat-card::before {
+  counter-increment: cat;
+  content: counter(cat, decimal-leading-zero);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--c-accent);
+  opacity: 0.75;
+  padding-top: 3px;
+}
+
+.cat-card__name {
+  display: block;
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cat-card__meta {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--c-text-dim);
+  white-space: nowrap;
+}
+
+/* ---------- 词条行 ----------
+ * 词典条目：词头衬线、音标等宽、释义素色。
+ * 左侧没有缩进，全靠上下的细分隔线分条。*/
 .word-row {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 2px;
   width: 100%;
   text-align: left;
+}
+
+.word-row + .word-row {
+  border-top: 1px solid var(--rule-soft);
 }
 
 .word-row__main {
@@ -432,44 +790,49 @@ input[type='search'].input {
 }
 
 .word-row__word {
-  font-size: 16px;
-  font-weight: 650;
-  letter-spacing: 0.2px;
+  font-family: var(--serif);
+  font-size: 17.5px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  line-height: 1.35;
+  color: var(--c-text);
 }
 
 .word-row__meaning {
-  font-size: 12.5px;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
   color: var(--c-text-dim);
-  /* 释义一行截断：列表里不展示全句，点开卡片再看 */
+  /* 释义一行截断：列表里不展示全句，点开再看 */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .word-row__phon {
-  font-size: 12px;
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
   color: var(--c-text-dim);
+  opacity: 0.8;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* 词条之间要一条分割线：
- * 释义是暗色、音标也是暗色，一列排下来没有分隔时整块粘在一起，
- * 用户很难判断自己念到第几行。*/
-.word-row + .word-row {
-  border-top: 1px solid var(--c-sep);
-}
-
-/* ---------- 翻卡（3D）--------*/
+/* ---------- 翻卡 ----------
+ * 「索引卡」：硬边、四角无圆角、靠一条粗顶线压住。
+ * 3D 翻面是功能要求（PRD 3.1），保留。*/
 .flip-stage {
-  perspective: 1200px;
+  perspective: 1400px;
 }
 
 .flip {
   position: relative;
   width: 100%;
-  min-height: 320px;
+  min-height: 330px;
   transform-style: preserve-3d;
-  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
 }
 
@@ -484,10 +847,13 @@ input[type='search'].input {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 24px;
+  gap: 12px;
+  padding: 28px 22px;
   text-align: center;
-  border-radius: var(--radius-lg);
+  background: var(--paper-tint);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--c-text);
+  border-radius: var(--radius-sm);
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
   overflow: auto;
@@ -495,65 +861,127 @@ input[type='search'].input {
 
 .flip__face--back {
   transform: rotateY(180deg);
+  border-top-color: var(--c-accent);
 }
 
 .flip__word {
-  font-size: 32px;
-  font-weight: 750;
-  letter-spacing: 0.4px;
+  font-family: var(--serif);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
 .flip__phon {
-  font-size: 14px;
+  font-family: var(--mono);
+  font-size: 12px;
   color: var(--c-text-dim);
+  letter-spacing: 0.02em;
 }
 
 .flip__meaning {
-  font-size: 16px;
-  line-height: 1.6;
-  white-space: pre-wrap;
+  /* 必须显式撑满：`.flip__face` 是 `flex-direction: column` + `align-items: center`，
+   * 子项的宽度会收缩到内容宽。不写这条时，里面的义项网格按内容自适应，
+   * 整个块依旧居中 —— 每行左缘照样对不齐，等于没改。*/
+  width: 100%;
+  font-size: 15.5px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+/* 弹层里的释义容器：与上面的词头、音标隔开一点 */
+.senses-slot {
+  margin-top: 12px;
+}
+
+/* ---------- 释义：词性一列 + 义项一列 ----------
+ * 上游词书把每个词性写成独立一行（num. / n. / adj.）。
+ * 首版把这些行直接丢进 `.flip__face`，而它带 text-align: center ——
+ * 于是每行**各自居中**，行长不同时左边缘就是锯齿。
+ * 实测 fourteenth：`num. 第十四` 短、居中；`n. 第十四；月的第十四日；十四分之一` 长、铺满，
+ * 三条的左缘对不齐，读起来像排版坏了。
+ *
+ * 现在拆成义项网格：词性列宽取 max-content（自动等于最宽的 `adj.`），
+ * 所有释义共用同一条左边缘。没有词性的行留一个空列，换词时列宽不跳。
+ *
+ * `.sense { display: contents }` 是关键：让每行的两个 span 直接落进父级
+ * grid 的两列，而不是自成一行 —— 否则对齐无从谈起。*/
+.senses {
+  width: 100%;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px 10px;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.sense {
+  display: contents;
+}
+
+/* 词性是标签，不该和释义一样重：等宽小字 + 次级色 */
+.sense__pos {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--c-text-dim);
+  white-space: nowrap;
+}
+
+.sense__text {
   overflow-wrap: anywhere;
 }
 
 .flip__example {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--c-sep);
+  margin-top: 12px;
+  padding-top: 12px;
+  width: 100%;
+  border-top: 1px solid var(--rule-soft);
+  font-family: var(--serif);
   font-size: 13.5px;
+  line-height: 1.6;
   color: var(--c-text-dim);
   font-style: italic;
 }
 
-/* 翻牌时子元素不能因为 preserve-3d 而模糊（旧版 Safari）*/
+/* 翻牌子元素不能因为 preserve-3d 而模糊（旧版 Safari）*/
 .flip__face > * {
   transform: translateZ(0.01px);
 }
 
-/* ---------- 点读：句子列表 ----------*/
+/* ---------- 点读：句子 ----------
+ * 带行号的时间轴，靠左侧等宽时间 + 右侧正文。
+ * 当前句用左侧竖条标记，而不是整行铺底色 —— 底色会让正文对比度下降。*/
 .sentence {
+  position: relative;
   display: flex;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 11px 14px;
+  padding: 11px 2px;
   text-align: left;
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   font-size: 15px;
-  line-height: 1.55;
+  line-height: 1.62;
   transition: background-color 0.16s ease;
 }
 
 .sentence + .sentence {
-  margin-top: 2px;
+  margin-top: 0;
+  border-top: 1px solid var(--rule-soft);
 }
 
 .sentence__time {
   flex-shrink: 0;
-  width: 46px;
-  font-size: 11.5px;
+  width: 42px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.02em;
   color: var(--c-text-dim);
   font-variant-numeric: tabular-nums;
-  padding-top: 2px;
+  padding-top: 5px;
 }
 
 .sentence__text {
@@ -561,8 +989,14 @@ input[type='search'].input {
   min-width: 0;
 }
 
-.sentence.is-current {
-  background: color-mix(in oklab, var(--c-accent) 14%, transparent);
+.sentence.is-current::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--c-accent);
 }
 
 .sentence.is-current .sentence__time {
@@ -570,9 +1004,9 @@ input[type='search'].input {
   font-weight: 700;
 }
 
-/* 已入生词本的词：下划线 + 小绿点（PRD 3.2）*/
+/* 已入生词本：下划线 + 右上角小点（PRD 3.2）*/
 .w.saved {
-  border-bottom: 1px solid color-mix(in oklab, var(--c-ok) 70%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--c-ok) 70%, transparent);
   position: relative;
 }
 
@@ -581,189 +1015,105 @@ input[type='search'].input {
   position: absolute;
   top: -1px;
   right: -2px;
-  width: 4px;
-  height: 4px;
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
   background: var(--c-ok);
 }
 
-/* ---------- 面板 / 弹层 ----------*/
-.sheet-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgba(10, 14, 26, 0.42);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
-  animation: mask-in 0.18s ease;
-}
-
-@keyframes mask-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.sheet {
-  width: min(100%, 560px);
-  max-height: 86vh;
-  overflow: auto;
-  padding: 8px 18px calc(20px + env(safe-area-inset-bottom, 0px));
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border);
-  border-bottom: 0;
-  box-shadow: var(--glass-shadow-lift);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  backdrop-filter: blur(24px) saturate(180%);
-  animation: sheet-up 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes sheet-up {
-  from {
-    transform: translateY(18px);
-    opacity: 0.6;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-@media (min-width: 720px) {
-  .sheet-mask {
-    align-items: center;
-  }
-
-  .sheet {
-    border-radius: var(--radius-lg);
-    border-bottom: 1px solid var(--glass-border);
-  }
-}
-
-.sheet__grab {
-  width: 38px;
-  height: 4px;
-  margin: 6px auto 12px;
-  border-radius: 999px;
-  background: var(--c-sep);
-}
-
-.sheet__title {
-  font-size: 17px;
-  font-weight: 700;
-  margin-bottom: 4px;
-}
-
-.sheet__desc {
-  font-size: 13px;
-  color: var(--c-text-dim);
-  line-height: 1.6;
-}
-
-/* Toast：底部浮现，不阻挡点击 */
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%) translateY(8px);
-  z-index: 80;
-  max-width: calc(100% - 48px);
-  padding: 10px 18px;
-  border-radius: var(--radius-pill);
-  font-size: 13.5px;
-  font-weight: 600;
-  text-align: center;
-  color: var(--c-on-accent);
-  background: color-mix(in oklab, var(--c-text) 88%, transparent);
-  box-shadow: var(--glass-shadow);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.toast.is-on {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-/* ---------- 分段控件（子 Tab）--------*/
+/* ---------- 分段控件 ----------
+ * 下划线切换，不是填充胶囊。*/
 .segmented {
   display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
+  gap: 20px;
+  padding: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
 }
 
 .segmented__item {
-  flex: 1;
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: var(--radius-pill);
-  font-size: 13.5px;
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 0;
+  margin-bottom: -1px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
   font-weight: 600;
+  letter-spacing: 0.06em;
   color: var(--c-text-dim);
-  transition: background-color 0.16s ease, color 0.16s ease;
+  transition: color 0.16s ease, border-color 0.16s ease;
 }
 
 .segmented__item[aria-selected='true'] {
-  color: var(--c-on-accent);
-  background: linear-gradient(140deg, var(--c-accent), var(--c-accent-2));
+  color: var(--c-text);
+  border-bottom-color: var(--c-accent);
+  background: transparent;
 }
 
-/* ---------- 进度条 / 统计块 ----------*/
+/* ---------- 进度条 ----------
+ * 细线 + 实色，两端不做圆角。*/
 .bar {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--c-sep);
+  height: 3px;
+  border-radius: 0;
+  background: var(--rule-soft);
   overflow: hidden;
 }
 
 .bar__fill {
   height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--c-accent), var(--c-accent-2));
+  border-radius: 0;
+  background: var(--c-accent);
   transition: width 0.3s ease;
 }
 
+/* ---------- 统计 ----------
+ * 三个裸数字，用竖线分隔。没有卡片、没有圆角。*/
 .stat-row {
   display: flex;
-  gap: 10px;
+  gap: 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
 }
 
 .stat {
   flex: 1;
   min-width: 0;
-  padding: 12px 10px;
-  border-radius: var(--radius-md);
-  text-align: center;
+  padding: 12px 4px;
+  border-radius: 0;
+  text-align: left;
+}
+
+.stat + .stat {
+  border-left: 1px solid var(--rule-soft);
+  padding-left: 14px;
 }
 
 .stat__num {
-  font-size: 22px;
-  font-weight: 750;
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
 }
 
 .stat__label {
-  font-size: 11.5px;
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
   color: var(--c-text-dim);
-  margin-top: 2px;
+  text-transform: uppercase;
 }
 
-/* ---------- 听写 / 句型 / 短写 ----------*/
+/* ---------- 练习条目（句型 / 听写 / 短写）----------
+ * 硬边细分隔线，卡片感降到最低。*/
 .qa-item {
   padding: 12px 14px;
+  border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
+  background: transparent;
 }
 
 .qa-item + .qa-item {
@@ -771,16 +1121,17 @@ input[type='search'].input {
 }
 
 .qa-item.is-right {
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--c-ok) 55%, transparent);
+  border-color: color-mix(in srgb, var(--c-ok) 60%, transparent);
 }
 
 .qa-item.is-wrong {
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--c-bad) 55%, transparent);
+  border-color: color-mix(in srgb, var(--c-bad) 60%, transparent);
 }
 
 .qa-answer {
-  font-size: 13px;
+  font-size: 12.5px;
   margin-top: 6px;
+  line-height: 1.6;
 }
 
 .text-ok {
@@ -795,15 +1146,290 @@ input[type='search'].input {
   color: var(--c-text-dim);
 }
 
-/* 录音按钮在录时变红，并显示波形 */
+/* 录音中：整颗按钮变朱红实心，配波形 */
 .rec-btn.is-rec {
-  color: #fff;
-  background: var(--c-bad);
+  color: var(--c-on-accent);
+  background: var(--c-accent);
+  border-color: var(--c-accent);
 }
 
-/* 深色下主按钮的投影要跟着变淡，否则像一团光晕 */
+/* ---------- 弹层：居中模态 ----------
+ * 为什么不是底部抽屉：
+ * 抽屉的隐喻是「从边缘再拉出一些内容」，适合分享面板 / 筛选器这类可延伸的东西。
+ * 而这里的弹层装的都是「短、完整、要一次性看完」的内容 —— 词条释义、句型、听写、草稿。
+ * 抽屉在手机上还有两个实际问题：
+ *   ① 贴底那条离手指最近，也最先被软键盘顶起来（听写、短写全是输入框）；
+ *   ② 88vh 的高度让它看起来像另一个页面，用户得先意识到「这是浮层」才会去关。
+ * 居中模态四边都有留白，边界明确；关掉的方式也符合直觉：点外面、或右上角 ✕。
+ *
+ * 玻璃材质只留在这里：它确实浮在内容之上，模糊能让背后的正文退后。*/
+.sheet-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: color-mix(in srgb, var(--c-text) 46%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: mask-in 0.16s ease;
+}
+
+@keyframes mask-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 三段结构（头 / 体 / 脚），只有中间那段滚动。
+ * 头和脚固定住：长内容滚到底时，关闭按钮和主操作仍然在原位。*/
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 520px);
+  max-height: min(84vh, 720px);
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-top: 3px solid var(--c-text);
+  border-radius: var(--radius-md);
+  background: var(--glass-bg);
+  box-shadow: 0 24px 70px color-mix(in srgb, var(--c-text) 34%, transparent);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  animation: sheet-pop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 从 0.96 长到 1 —— 位移只在 6px 内，不做整屏上滑。
+ * 上滑是抽屉的语言；模态只需要「浮起来」的暗示。*/
+@keyframes sheet-pop {
+  from {
+    transform: scale(0.96) translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.sheet__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 16px 18px 13px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.sheet__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.sheet__title {
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+}
+
+.sheet__desc {
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--c-text-dim);
+}
+
+.sheet__close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1;
+  color: var(--c-text-dim);
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.sheet__close:active {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+
+.sheet__body {
+  /* 显式 z-index：正文是滚动容器（带 -webkit-overflow-scrolling: touch），
+   * 会建立自己的合成层。不写这一条时它可能盖在页脚之上。*/
+  position: relative;
+  z-index: 0;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  /* 底部留 24px：滚到底时最后一行不会紧贴页脚边线 */
+  padding: 16px 18px 24px;
+}
+
+/* ⚠️ 不要在正文上加 mask 做「底边渐隐」—— 试过三次，都更糟，记下来免得再走：
+ *   ① 在页脚上方盖一层 --c-bg 渐变：弹层底色是半透明 --glass-bg，
+ *      不透明纸色盖上去偏成一块脏斑；
+ *   ② 盖一层 --glass-bg 渐变：只压住 90%，剩下 10% 透成一行「灰字幽灵」；
+ *   ③ mask 让正文底边淡出：mask 会把滚动容器整体打穿成透明，
+ *      背后页面内容（分类列表）清晰透出来，比半行字更难解释。
+ * 现在最朴素的做法就是对的：正文正常硬切（所有滚动容器都这样），
+ * 页脚实色 + 一条细线收住边界。读者看到的是「内容在这条线下面继续」。*/
+
+/* 页脚：实色 + 一条细线。
+ * 必须 --glass-solid（不透明），--glass-bg 带 0.9 透明度会透出正文。
+ * z-index 2 保证它在正文（0）之上。*/
+.sheet__foot {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  padding: 13px 18px calc(15px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--rule-soft);
+  background: var(--glass-solid);
+}
+
+/* ---------- 版本行 ----------
+ * 等宽小字，三截用 `·` 分隔。给用户看的是排查线索，不是装饰，
+ * 所以不做成徽标、不加底色 —— 它会出现在设置弹层底部，读者是要抄下来的。*/
+.ver-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--c-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.ver-line__v {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.ver-line__sep {
+  opacity: 0.45;
+}
+
+/* sha 在窄屏上会挤到第二行 —— 允许换行，不截断（截断了就没法比对）*/
+.ver-line__sha {
+  overflow-wrap: anywhere;
+}
+
+/* 「复制」是这条里唯一的操作，靠右对齐；
+ * 它必须小到不抢眼球 —— 版本行的主要用途是「读」，复制只是顺手。*/
+.ver-line__copy {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--c-text-dim);
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.ver-line__copy:active {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+
+/* ---------- Toast ----------
+ * 墨条 + 等宽字，方形，不做胶囊。*/
+.toast {
+  position: fixed;
+  left: 50%;
+  right: auto;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(6px);
+  z-index: 80;
+  max-width: calc(100% - 48px);
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--c-bg);
+  background: var(--c-text);
+  box-shadow: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.toast.is-on {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ---------- 复习会话 ----------
+ * 一张大号词卡 + 三种反馈。词卡是「索引卡」：粗顶线压住，
+ * 释义翻面才出现 —— 与卡片模式的视觉语言一致，但不用 3D 翻转
+ * （复习的节奏是「想 → 翻 → 评」，动画反而拖慢）。*/
+.review-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.review-head__title {
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.review-head__pos {
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  color: var(--c-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.review-card {
+  padding: 34px 22px;
+  text-align: center;
+  background: var(--paper-tint);
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--c-text);
+  border-radius: var(--radius-sm);
+}
+
+.review-word {
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  line-height: 1.3;
+}
+
+/* ---------- 深色下的描边微调 ----------
+ * 深色纸面上，1px 半透明描边会被背景吞掉，改用更亮的一档。*/
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme='light']) .btn--primary {
-    box-shadow: 0 8px 20px color-mix(in oklab, var(--c-accent) 28%, transparent);
+  html:not([data-theme='light']) .icon-btn,
+  html:not([data-theme='light']) .btn--ghost,
+  html:not([data-theme='light']) .qa-item {
+    border-color: var(--rule);
   }
 }

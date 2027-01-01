@@ -1,15 +1,24 @@
 /* sw.js —— Service Worker。
  *
- * 两条缓存策略，故意分开：
- * 1. 外壳（HTML/CSS/JS/目录）安装时全量预缓存 —— 它只有几十 KB，全预缓存才能离线打开。
- * 2. 词书原始文件（raw.githubusercontent.com）运行时缓存 + 上限条数 —— 词书一本几百 KB，
- *    全预缓存会把 SW 安装卡住。
+ * ⚠️ 同源文件（HTML/CSS/JS）用 **NetworkFirst**，不是 CacheFirst。
  *
- * 缓存名必须带版本号。没有它的话：固定 cacheName + 长保留期，
- * 用户手机上会永久停在旧代码上（改了 JS 也不生效），而且很难察觉。
- * SW_VERSION 必须与 package.json 的 version 一致，有脚本守着。*/
+ * 为什么改（2027-01 真实事故）：
+ * 之前是「外壳预缓存 + CacheFirst」，缓存名带版本号。它有个致命前提 ——
+ * **改任何 css/js 都必须同时改版本号**，否则浏览器永远读旧缓存。
+ * 实际开发里改样式忘了升版本，页面就一直是旧设计：本地截图看着没变，
+ * 用户以为改完没生效。这个坑太容易踩，不能靠自觉守。
+ *
+ * 现在的策略：
+ *   1. 同源 → 先走网络（拿到就是最新的），失败才读缓存 → 离线仍可用；
+ *   2. 词书原始文件（raw.githubusercontent.com）→ 仍然 CacheFirst，
+ *      因为词书内容几乎不变，重复下载既慢又费流量；
+ *   3. 导航请求失败 → 回退 index.html（hash 路由刷新子页靠它）。
+ *
+ * 代价是每次在线打开会多一次网络往返；首页只有几百 KB，可接受。
+ * SW_VERSION 仍与 package.json 保持一致（有 check:sw 守着），
+ * 它的作用从「刷新缓存的唯一手段」变成「让旧缓存被清掉」。*/
 
-const SW_VERSION = '1.0.5'
+const SW_VERSION = '1.1.0'
 
 const SHELL_CACHE = `wordlens-shell-${SW_VERSION}`
 const RAW_CACHE = `wordlens-raw-${SW_VERSION}`
@@ -37,6 +46,7 @@ const SHELL = [
   'js/today.js',
   'js/ui.js',
   'js/vault.js',
+  'js/version.js',
   'data/catalog.json',
   'data/path.json',
   'manifest.webmanifest',
@@ -49,7 +59,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SHELL_CACHE)
-      // 逐个 add，而不是 addAll：一条 404 就让整个安装失败的话，
+      // 逐条 add 而不是 addAll：一条 404 就让整个安装失败的话，
       // 用户会永远拿不到新版本，排查还特别难。
       await Promise.all(
         SHELL.map((url) =>
@@ -77,12 +87,50 @@ self.addEventListener('activate', (event) => {
   )
 })
 
-/** 把缓存裁到上限条数（Map 的插入顺序即写入顺序）*/
+/** 把缓存裁到上限条数（keys 的顺序即写入顺序）*/
 async function trimCache(cacheName, limit) {
   const cache = await caches.open(cacheName)
   const keys = await cache.keys()
   if (keys.length <= limit) return
   await Promise.all(keys.slice(0, keys.length - limit).map((req) => cache.delete(req)))
+}
+
+/** 先网络，失败读缓存。同源资源全走这条。*/
+async function networkFirst(request, { fallbackToIndex = false } = {}) {
+  const cache = await caches.open(SHELL_CACHE)
+  try {
+    const response = await fetch(request)
+    // 只缓存成功的 GET；opaque / 4xx 存进去只会让下次更糟
+    if (response && response.ok && request.method === 'GET') {
+      await cache.put(request, response.clone()).catch(() => {})
+    }
+    return response
+  } catch (err) {
+    const hit = await cache.match(request, { ignoreSearch: true })
+    if (hit) return hit
+    if (fallbackToIndex) {
+      const fallback = await cache.match('index.html')
+      if (fallback) return fallback
+    }
+    throw err
+  }
+}
+
+/** 先缓存，未命中再请求。词书源走这条。*/
+async function cacheFirst(request) {
+  const cache = await caches.open(RAW_CACHE)
+  const hit = await cache.match(request)
+  if (hit) return hit
+  try {
+    const response = await fetch(request)
+    if (response.ok) {
+      await cache.put(request, response.clone())
+      await trimCache(RAW_CACHE, RAW_CACHE_LIMIT)
+    }
+    return response
+  } catch (err) {
+    return new Response('', { status: 504, statusText: '词书源不可达' })
+  }
 }
 
 self.addEventListener('fetch', (event) => {
@@ -91,47 +139,14 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url)
 
-  // 词书源：CacheFirst。词书内容几乎不变，重复拉一遍既慢又浪费流量。
+  // 词书源：内容几乎不变，缓存优先
   if (url.hostname === 'raw.githubusercontent.com') {
-    event.respondWith(
-      (async () => {
-        const cache = await caches.open(RAW_CACHE)
-        const hit = await cache.match(request)
-        if (hit) return hit
-        try {
-          const response = await fetch(request)
-          if (response.ok) {
-            await cache.put(request, response.clone())
-            event.waitUntil(trimCache(RAW_CACHE, RAW_CACHE_LIMIT))
-          }
-          return response
-        } catch (err) {
-          return new Response('', { status: 504, statusText: '词书源不可达' })
-        }
-      })(),
-    )
+    event.respondWith(cacheFirst(request))
     return
   }
 
-  // 同源外壳：CacheFirst + 后台不刷新。
-  // 用版本号换 cache 名，所以不存在「改了代码还读旧的」的问题。
+  // 同源外壳与数据：网络优先，离线回退缓存
   if (url.origin === self.location.origin) {
-    event.respondWith(
-      (async () => {
-        const cache = await caches.open(SHELL_CACHE)
-        const hit = await cache.match(request, { ignoreSearch: true })
-        if (hit) return hit
-        try {
-          return await fetch(request)
-        } catch (err) {
-          // 导航请求全部回退到 index.html：hash 路由下刷新子页只能靠它
-          if (request.mode === 'navigate') {
-            const fallback = await cache.match('index.html')
-            if (fallback) return fallback
-          }
-          throw err
-        }
-      })(),
-    )
+    event.respondWith(networkFirst(request, { fallbackToIndex: request.mode === 'navigate' }))
   }
 })

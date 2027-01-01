@@ -54,31 +54,28 @@ export async function renderHome(ctx, params = {}) {
 
 function ncePanel() {
   const demoButton = `
-    <div class="glass glass--pad" style="margin-bottom:12px">
-      <div style="font-size:14px;font-weight:700">先试试内置示例</div>
-      <p class="text-dim" style="font-size:12.5px;margin-top:4px;line-height:1.6">
+    <div class="note-block" style="margin-bottom:16px">
+      <div class="note-block__title">先试试内置示例</div>
+      <p class="note-block__text">
         不依赖网络，打开就能把「跟读 / 句型 / 听写 / 短写」跑一遍。
       </p>
-      <div class="btn-row" style="margin-top:10px">
+      <div class="note-block__actions">
         <button class="btn btn--primary btn--sm" data-go="#/read/demo">打开示例课文</button>
       </div>
     </div>`
 
   const books = NCE_BOOKS.map(
-    (book) => `<div class="glass glass--flat" style="border-radius:var(--radius-md);overflow:hidden;margin-bottom:10px">
-      <div style="padding:12px 14px 4px;font-size:14px;font-weight:700">${escapeHtml(book.name)}</div>
-      <div style="padding:0 6px 8px;display:flex;flex-wrap:wrap;gap:6px">
+    (book) => `<div class="lesson-book">
+      <div class="lesson-book__name">${escapeHtml(book.name)}</div>
+      <div class="lesson-strip">
         ${Array.from({ length: Math.min(book.lessons, 24) }, (_, i) => i + 1)
           .map(
-            (n) => `<button class="chip" style="background:var(--c-sep)"
-              data-go="#/read/nce/${book.id}/${n}">第 ${n} 课</button>`,
+            (n) => `<button class="lesson-no" data-go="#/read/nce/${book.id}/${n}">${n}</button>`,
           )
           .join('')}
       </div>
       ${book.lessons > 24
-        ? `<div class="text-dim" style="padding:0 14px 12px;font-size:11.5px">
-            只列出前 24 课，第 ${book.lessons} 课可手动改地址栏里的课号
-          </div>`
+        ? `<div class="lesson-book__note">只列出前 24 课 · 第 ${book.lessons} 课可改地址栏课号</div>`
         : ''}
     </div>`,
   ).join('')
@@ -88,7 +85,7 @@ function ncePanel() {
 
 function minePanel(materials) {
   const list = materials.length
-    ? `<div class="list glass glass--flat">${materials
+    ? `<div class="list">${materials
         .map(
           (m) => `<div class="row">
             <button class="row__main" style="text-align:left;min-width:0" data-go="#/read/mine/${m.id}">
@@ -104,15 +101,17 @@ function minePanel(materials) {
     : emptyState('还没有导入教材', '选一对同名 .mp3 与 .lrc，或只选一个 .mp3')
 
   return `
-    <div class="glass glass--pad" style="margin-bottom:12px">
-      <div style="font-size:14px;font-weight:700">导入我的教材</div>
-      <p class="text-dim" style="font-size:12.5px;margin-top:4px;line-height:1.6">
+    <div class="note-block" style="margin-bottom:16px">
+      <div class="note-block__title">导入我的教材</div>
+      <p class="note-block__text">
         音频与文本只存在本机 IndexedDB，不上传。请使用自己拥有正版的内容。
       </p>
-      <label class="btn btn--primary btn--sm" style="margin-top:10px;display:inline-flex">
-        选择文件
-        <input id="import-audio" type="file" accept="audio/*,.lrc,.txt" multiple hidden>
-      </label>
+      <div class="note-block__actions">
+        <label class="btn btn--primary btn--sm">
+          选择文件
+          <input id="import-audio" type="file" accept="audio/*,.lrc,.txt" multiple hidden>
+        </label>
+      </div>
     </div>
     ${list}
   `
@@ -168,16 +167,13 @@ export async function renderLesson(ctx, params) {
   }
 
   const sentences = lesson.sentences
-  const savedCount = store.getSavedList().length
   const html = `
-    <div class="glass glass--pad" style="margin-top:4px">
-      <div style="font-size:15px;font-weight:700;line-height:1.35" class="break-anywhere">${escapeHtml(
-        lesson.title,
-      )}</div>
-      <div class="text-dim" style="font-size:12.5px;margin-top:2px">
+    <div class="doc-head">
+      <div class="doc-head__title break-anywhere">${escapeHtml(lesson.title)}</div>
+      <div class="doc-head__meta">
         ${sentences.length} 句${lesson.audioUrl ? ' · 有音频' : ' · 无音频（点句用语音合成）'}
       </div>
-      <div class="btn-row" style="margin-top:10px">
+      <div class="doc-head__actions">
         <button class="btn btn--primary btn--sm" data-act="play-all">整篇朗读</button>
         <button class="btn btn--ghost btn--sm" data-act="stop-audio">停止</button>
       </div>
@@ -186,7 +182,7 @@ export async function renderLesson(ctx, params) {
     <div class="section" id="sentence-area">
       ${sentences
         .map(
-          (s, i) => `<button class="sentence glass glass--flat" data-sentence="${i}">
+          (s, i) => `<button class="sentence" data-sentence="${i}">
             <div class="sentence__time num">${formatClock(s.time)}</div>
             <div class="sentence__text">${sentenceHtml(s.text)}</div>
           </button>`,
@@ -199,10 +195,13 @@ export async function renderLesson(ctx, params) {
         <div class="section__title">练习</div>
         <div class="section__hint">跟读 · 句型 · 听写 · 短写</div>
       </div>
-      <div class="btn-row">
-        <button class="btn btn--ghost btn--sm" data-act="drill-pattern">句型</button>
-        <button class="btn btn--ghost btn--sm" data-act="drill-dictation">听写</button>
-        <button class="btn btn--ghost btn--sm" data-act="drill-writing">短写</button>
+      <div class="drill-grid">
+        <button class="drill-grid__item" data-act="drill-pattern">句型
+          <span class="drill-grid__label">PATTERN</span></button>
+        <button class="drill-grid__item" data-act="drill-dictation">听写
+          <span class="drill-grid__label">DICTATION</span></button>
+        <button class="drill-grid__item" data-act="drill-writing">短写
+          <span class="drill-grid__label">WRITING</span></button>
       </div>
       <div id="grade-area" style="margin-top:12px"></div>
     </div>
@@ -212,11 +211,11 @@ export async function renderLesson(ctx, params) {
         <div class="section__title">跟读</div>
         <div class="section__hint" id="shadow-line"></div>
       </div>
-      <div class="glass glass--pad">
-        <p class="text-dim" style="font-size:12.5px;line-height:1.6">
+      <div class="note-block">
+        <p class="note-block__text">
           先听原音，再录音。录音只存在本机内存，刷新即清，不会上传。
         </p>
-        <div class="btn-row" style="margin-top:10px">
+        <div class="note-block__actions">
           <button class="btn btn--ghost btn--sm" data-act="shadow-listen">听原音</button>
           <button class="btn btn--primary btn--sm rec-btn" data-act="shadow-record">开始录音</button>
           <button class="btn btn--ghost btn--sm" data-act="shadow-replay" disabled>回听</button>
@@ -224,7 +223,6 @@ export async function renderLesson(ctx, params) {
         <audio id="shadow-audio" controls hidden style="width:100%;margin-top:10px"></audio>
       </div>
     </div>
-    ${savedCount === 0 ? '' : ''}
   `
 
   const mount = (root) => mountLesson(root, ctx, lesson)
@@ -474,7 +472,7 @@ function openPatternDrill(root, lesson, currentIndex) {
     body: `<div id="pattern-list">${patterns
       .map((pattern, i) => {
         const key = `${lesson.id}#${i}`
-        return `<div class="qa-item glass glass--flat" data-pattern="${i}">
+        return `<div class="qa-item" data-pattern="${i}">
           <div style="font-size:15px;line-height:1.6" class="break-anywhere">${escapeHtml(pattern.template)}</div>
           <div class="text-dim" style="font-size:12px;margin-top:4px">${escapeHtml(pattern.hint)}</div>
           <div class="btn-row" style="margin-top:10px">
@@ -521,9 +519,9 @@ function openDictationDrill(root, lesson) {
     desc: '点「播放」听读音，写出单词；错词会进错词本',
     body: `<div id="dictation-list">${items
       .map(
-        (item, i) => `<div class="qa-item glass glass--flat" data-row="${i}">
+        (item, i) => `<div class="qa-item" data-row="${i}">
           <div style="display:flex;align-items:center;gap:8px">
-            <span class="chip" style="background:var(--c-sep)">${i + 1}</span>
+            <span class="chip">${i + 1}</span>
             <button class="btn btn--ghost btn--sm" data-act="say" data-index="${i}">播放</button>
             <span class="text-dim" style="font-size:12px">${escapeHtml(item.hint)}</span>
           </div>
@@ -599,8 +597,8 @@ function openWritingDrill(root, lesson) {
     desc: '草稿按课存本地；「复制批改提示词」粘到 DeepSeek / ChatGPT 就能批改',
     body: tasks
       .map(
-        (task, i) => `<div class="qa-item glass glass--flat">
-          <div class="chip" style="background:var(--c-sep)">${escapeHtml(task.kind)}</div>
+        (task, i) => `<div class="qa-item">
+          <div class="chip">${escapeHtml(task.kind)}</div>
           <div style="margin-top:6px;font-size:14px;line-height:1.55" class="break-anywhere">${escapeHtml(
             task.prompt,
           )}</div>

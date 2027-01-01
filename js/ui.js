@@ -5,6 +5,8 @@
 // 1. 字符串模板必须转义（词条里真的有 < > 与 &）。
 // 2. 重渲染后事件绑定会丢，所以统一在容器上用事件代理。
 
+import { splitSenses } from './parse.js'
+
 export function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -38,27 +40,39 @@ export function toast(message, duration = 2000) {
   toastTimer = setTimeout(() => toastEl.classList.remove('is-on'), duration)
 }
 
-/* ---------------- 底部弹层 ---------------- */
+/* ---------------- 居中模态 ---------------- */
 
 let activeSheet = null
 
-/** 打开一个底部弹层。
- * 返回 { close }；点击遮罩、按 Esc、或再开一个都会关闭旧的。*/
+/** 打开一个居中模态。
+ * 返回 { close }；点击遮罩、按 Esc、点右上角 ✕、或再开一个都会关闭旧的。
+ *
+ * 从「底部抽屉」改成居中模态的原因（2027-01）：
+ * 这些弹层装的都是「短、完整、要一次看完」的内容（词条 / 句型 / 听写 / 草稿），
+ * 而抽屉的隐喻是「还能从边缘再拉出更多」。实测在手机上抽屉有两个实际问题：
+ *   ① 内容贴底，软键盘一弹就把它顶起来，输入框正好落在手指下面；
+ *   ② 88vh 的高度看着像另一个页面，用户得先意识到「这是浮层」才会去关。
+ * 居中模态四边留白、边界明确，关掉的方式也更直觉。*/
 export function openSheet({ title = '', desc = '', body = '', footer = '', onMount } = {}) {
   closeSheet()
   const mask = document.createElement('div')
   mask.className = 'sheet-mask'
   mask.innerHTML = `
     <div class="sheet" role="dialog" aria-modal="true" aria-label="${escapeHtml(title || '面板')}">
-      <div class="sheet__grab"></div>
-      ${title ? `<div class="sheet__title">${escapeHtml(title)}</div>` : ''}
-      ${desc ? `<p class="sheet__desc">${escapeHtml(desc)}</p>` : ''}
+      <div class="sheet__head">
+        <div class="sheet__heading">
+          ${title ? `<div class="sheet__title">${escapeHtml(title)}</div>` : ''}
+          ${desc ? `<p class="sheet__desc">${escapeHtml(desc)}</p>` : ''}
+        </div>
+        <button class="sheet__close" data-sheet-close aria-label="关闭">✕</button>
+      </div>
       <div class="sheet__body">${body}</div>
       ${footer ? `<div class="sheet__foot">${footer}</div>` : ''}
     </div>`
 
   const onMaskClick = (evt) => {
-    if (evt.target === mask) closeSheet()
+    // 点遮罩空白处、或点右上角 ✕，都关
+    if (evt.target === mask || evt.target.closest('[data-sheet-close]')) closeSheet()
   }
   const onKey = (evt) => {
     if (evt.key === 'Escape') closeSheet()
@@ -120,14 +134,16 @@ export function delegate(root, handlers) {
   })
 }
 
-/** 骨架屏：网络请求期间占位，避免页面高度狂跳 */
+/** 骨架屏：网络请求期间占位，避免页面高度狂跳。
+ * 用「文字行」的形状（细长条 + 短行），与最终的词条行轮廓一致，
+ * 加载完成时不会有一次明显的形状跳变。*/
 export function skeleton(rows = 6) {
-  return `<div class="list glass glass--flat">${Array.from({ length: rows })
+  return `<div class="list">${Array.from({ length: rows })
     .map(
       () => `<div class="row" aria-hidden="true">
         <div class="row__main">
-          <div style="height:14px;width:60%;border-radius:7px;background:var(--c-sep)"></div>
-          <div style="height:11px;width:36%;border-radius:6px;background:var(--c-sep);margin-top:8px"></div>
+          <div style="height:11px;width:52%;background:var(--rule-soft)"></div>
+          <div style="height:9px;width:32%;background:var(--rule-soft);margin-top:9px"></div>
         </div>
       </div>`,
     )
@@ -141,6 +157,29 @@ export function emptyState(title, desc = '', actionHtml = '') {
     ${desc ? `<div>${escapeHtml(desc)}</div>` : ''}
     ${actionHtml ? `<div class="btn-row" style="justify-content:center;margin-top:14px">${actionHtml}</div>` : ''}
   </div>`
+}
+
+/** 释义渲染：词性一列 + 释义一列，所有行从同一条竖线起头。
+ *
+ * 为什么不直接把 meaning 丢进一个 div：外层是 `text-align: center`（词头要居中），
+ * 多行文本会**各自居中** —— 行长不一样时左边缘就成锯齿。
+ * 截图里的 `num. 第十四` / `n. 第十四；月的第十四日` / `adj. 第十四的` 三行就是这么歪的，
+ * 短的那行居中、长的铺满，读起来像排版出错。
+ *
+ * 换成义项列表之后：词性列宽由 CSS 的 max-content 自动取最宽那个（如 `adj.`），
+ * 其余各行跟着对齐；没有词性的行留一个空列，保证列宽不跳。
+ * 没有释义时返回空串，由调用方决定显示什么占位。*/
+export function sensesHtml(meaning) {
+  const senses = splitSenses(meaning)
+  if (!senses.length) return ''
+  return `<div class="senses">${senses
+    .map(
+      (sense) => `<div class="sense">
+        <span class="sense__pos">${escapeHtml(sense.pos)}</span>
+        <span class="sense__text">${escapeHtml(sense.text)}</span>
+      </div>`,
+    )
+    .join('')}</div>`
 }
 
 /** 把一段英文/中文按词切开并包上可点击的 span，

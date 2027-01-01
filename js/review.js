@@ -6,7 +6,7 @@
 // 所以不复用同一个排序函数。
 
 import { dueCards } from './srs.js'
-import { emptyState, escapeHtml, openSheet, since, toast } from './ui.js'
+import { emptyState, escapeHtml, openSheet, sensesHtml, since, toast } from './ui.js'
 import { canSpeak, speak } from './speech.js'
 import * as store from './store.js'
 
@@ -26,15 +26,15 @@ export async function renderSaved(ctx) {
 
   const html = `
     <div class="stat-row" style="margin-top:4px">
-      <div class="stat glass glass--flat">
+      <div class="stat">
         <div class="stat__num">${saved.length}</div>
         <div class="stat__label">生词</div>
       </div>
-      <div class="stat glass glass--flat">
+      <div class="stat">
         <div class="stat__num">${due.length}</div>
         <div class="stat__label">待复习</div>
       </div>
-      <div class="stat glass glass--flat">
+      <div class="stat">
         <div class="stat__num">${missed.length}</div>
         <div class="stat__label">错词</div>
       </div>
@@ -54,14 +54,14 @@ export async function renderSaved(ctx) {
       </div>
       ${
         saved.length
-          ? `<div class="list glass glass--flat">${saved
+          ? `<div class="list">${saved
               .map(
                 (item) => `<div class="row">
                   <button class="row__main" style="text-align:left;min-width:0" data-word="${escapeHtml(
                     item.word,
                   )}">
                     <div class="row__title">${escapeHtml(item.word)}
-                      <span class="chip" style="background:var(--c-sep);margin-left:6px">${escapeHtml(
+                      <span class="chip" style="margin-left:6px">${escapeHtml(
                         sourceLabel(item.source),
                       )}</span>
                     </div>
@@ -98,9 +98,7 @@ export async function renderSaved(ctx) {
           body: `<div style="text-align:center;padding:6px 0 12px">
             <div style="font-size:26px;font-weight:750" class="break-anywhere">${escapeHtml(item.word)}</div>
             ${item.phonetic ? `<div class="text-dim" style="margin-top:4px">${escapeHtml(item.phonetic)}</div>` : ''}
-            <div style="margin-top:10px;white-space:pre-wrap;line-height:1.6" class="break-anywhere">${escapeHtml(
-              item.meaning || '',
-            )}</div>
+            <div class="senses-slot">${sensesHtml(item.meaning) || '<span class="text-dim">（无释义）</span>'}</div>
             ${item.example ? `<div class="flip__example" style="text-align:left">${escapeHtml(item.example)}</div>` : ''}
             <div class="text-dim" style="font-size:11.5px;margin-top:10px">
               加入于 ${since(item.at)} · 来源：${escapeHtml(sourceLabel(item.source))}
@@ -129,7 +127,7 @@ export async function renderSaved(ctx) {
           title: '听写错词本',
           desc: missedNow.length ? '按最近出错排序' : '',
           body: missedNow.length
-            ? `<div class="list glass glass--flat">${missedNow
+            ? `<div class="list">${missedNow
                 .map(
                   (item) => `<div class="row">
                     <div class="row__main">
@@ -180,11 +178,11 @@ export async function renderSession(ctx, mode = 'due') {
   let revealed = false
 
   const html = `
-    <div style="display:flex;align-items:center;gap:10px;margin:6px 2px 10px">
+    <div class="review-head">
       <button class="icon-btn" data-go="#/saved" aria-label="退出复习">✕</button>
       <div style="flex:1;min-width:0">
-        <div style="font-size:14px;font-weight:700">间隔复习</div>
-        <div class="text-dim num" style="font-size:11.5px" id="review-pos">1 / ${queue.length}</div>
+        <div class="review-head__title">间隔复习</div>
+        <div class="review-head__pos" id="review-pos">1 / ${queue.length}</div>
       </div>
     </div>
     <div id="review-area"></div>
@@ -208,14 +206,14 @@ export async function renderSession(ctx, mode = 'due') {
       const entry = store.getSavedList().find((x) => x.word.toLowerCase() === card.word.toLowerCase())
       pos.textContent = `${index + 1} / ${queue.length}`
       area.innerHTML = `
-        <div class="glass glass--pad flip-stage" style="padding:22px 18px;text-align:center">
-          <div style="font-size:28px;font-weight:750" class="break-anywhere">${escapeHtml(card.word)}</div>
-          ${entry?.phonetic ? `<div class="text-dim" style="margin-top:6px">${escapeHtml(entry.phonetic)}</div>` : ''}
+        <div class="review-card flip-stage">
+          <div class="review-word break-anywhere">${escapeHtml(card.word)}</div>
+          ${entry?.phonetic ? `<div class="flip__phon" style="margin-top:8px">${escapeHtml(entry.phonetic)}</div>` : ''}
           ${
             revealed
-              ? `<div style="margin-top:14px;line-height:1.6;white-space:pre-wrap" class="break-anywhere">${escapeHtml(
-                  entry?.meaning || '（没有释义）',
-                )}</div>`
+              ? `<div class="senses-slot" style="margin-top:16px">${
+                  sensesHtml(entry?.meaning) || '<span class="text-dim">（没有释义）</span>'
+                }</div>`
               : `<div class="text-dim" style="font-size:12.5px;margin-top:14px">想一想释义，再翻开</div>`
           }
         </div>

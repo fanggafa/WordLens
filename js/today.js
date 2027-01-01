@@ -35,29 +35,25 @@ export async function render(ctx) {
   const missed = store.getMissed()
 
   const html = `
-    <div class="glass glass--pad" style="margin-top:4px">
-      <div style="display:flex;align-items:baseline;gap:8px">
-        <div style="font-size:15px;font-weight:700">${escapeHtml(task.stage.name)}</div>
-        <div class="text-dim num" style="font-size:12px">第 ${task.stageIndex + 1} / ${path.stages.length} 阶段</div>
-      </div>
-      <div class="bar" style="margin-top:10px">
+    <div class="doc-head">
+      <div class="doc-head__title">${escapeHtml(task.stage.name)}</div>
+      <div class="doc-head__meta">第 ${task.stageIndex + 1} / ${path.stages.length} 阶段 · 第 ${task.lesson} / ${task.to} 课</div>
+      <div class="bar" style="margin-top:12px">
         <div class="bar__fill" style="width:${stagePercent(task)}%"></div>
       </div>
-      <div class="text-dim num" style="font-size:11.5px;margin-top:6px">
-        阶段进度 ${stagePercent(task)}% · 第 ${task.lesson} / ${task.to} 课
-      </div>
+      <div class="doc-head__meta" style="margin-top:8px">阶段进度 ${stagePercent(task)}%</div>
     </div>
 
-    <div class="stat-row" style="margin-top:12px">
-      <div class="stat glass glass--flat">
+    <div class="stat-row" style="margin-top:26px">
+      <div class="stat">
         <div class="stat__num">${streak}</div>
         <div class="stat__label">连续天数</div>
       </div>
-      <div class="stat glass glass--flat">
+      <div class="stat">
         <div class="stat__num">${due.length}</div>
         <div class="stat__label">待复习</div>
       </div>
-      <div class="stat glass glass--flat">
+      <div class="stat">
         <div class="stat__num">${missed.length}</div>
         <div class="stat__label">错词</div>
       </div>
@@ -68,21 +64,21 @@ export async function render(ctx) {
         <div class="section__title">今日任务</div>
         <div class="section__hint">${done ? '今天已完成' : '一课 + 建议记词'}</div>
       </div>
-      <div class="glass glass--pad">
-        <div style="font-size:16px;font-weight:700">${escapeHtml(task.stage.name)} · 第 ${task.lesson} 课</div>
-        <div class="text-dim" style="font-size:12.5px;margin-top:4px;line-height:1.6">
+      <div class="note-block">
+        <div class="note-block__title">${escapeHtml(task.stage.name)} · 第 ${task.lesson} 课</div>
+        <p class="note-block__text">
           建议记词 ${task.wordsPerDay} 个${task.source ? ` · 教材：${escapeHtml(task.source)}` : ''}
-        </div>
-        <div class="btn-row" style="margin-top:12px">
+        </p>
+        <div class="note-block__actions">
           <button class="btn btn--primary btn--sm" data-act="start">开始今日课文</button>
           <button class="btn btn--ghost btn--sm" data-act="practice">今日练习</button>
           <button class="btn btn--ghost btn--sm" data-act="write">今日短写</button>
         </div>
-        <button class="btn ${done ? 'btn--quiet' : 'btn--primary'} btn--block" data-act="complete"
-          style="margin-top:10px" ${done ? 'disabled' : ''}>
-          ${done ? '今日已完成' : '完成今日'}
-        </button>
       </div>
+      <button class="btn ${done ? 'btn--quiet' : 'btn--primary'} btn--block" data-act="complete"
+        style="margin-top:10px" ${done ? 'disabled' : ''}>
+        ${done ? '今日已完成' : '完成今日'}
+      </button>
     </div>
 
     <div class="section">
@@ -141,7 +137,7 @@ function openStagePicker(path, state, ctx) {
   openSheet({
     title: '选择起点阶段',
     desc: '换阶段会从该阶段第一课开始，连续天数不清零',
-    body: `<div class="list glass glass--flat">${path.stages
+    body: `<div class="list">${path.stages
       .map(
         (stage) => `<button class="row" data-act="pick" data-stage="${escapeHtml(stage.id)}"
           data-from="${stage.from}">

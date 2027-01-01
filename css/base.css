@@ -1,8 +1,12 @@
-/* base.css —— 结构、排版、无障碍。
+/* base.css —— 结构、字体层级、无障碍。
  *
- * 分工：本文件只管「布局与语义」，不写任何毛玻璃材质；
+ * 分工：本文件只管「版式与语义」，不写任何毛玻璃材质；
  * 所有 blur / 半透明 / 高光都在 glass.css。
- * 这样做是为了将来换主题时只改一个文件。*/
+ *
+ * 版式基调：纸面 · 词典。
+ * 左缘一条统一的版口（--gutter），右缘由 --maxw 收束；
+ * 标题用小字距眉标 + 细线，而不是加粗大字块 ——
+ * 词汇是内容主体，界面元素不该比词本身更抢眼。*/
 
 *,
 *::before,
@@ -23,19 +27,15 @@ html {
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro SC', 'SF Pro Text', 'PingFang SC',
-    'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
-  font-size: 16px;
-  line-height: 1.5;
+  font-family: var(--sans);
+  font-size: 15.5px;
+  line-height: 1.62;
   color: var(--c-text);
   background: var(--c-bg);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
-  /* 底部 TabBar 是悬浮的，内容要预留出高度，否则最后一条被盖住。
-   * 计算口径：TabBar 自身高 + 它距底部的 10px + 一点点呼吸空间。
-   * 只写 var(--tabbar-h) 会少算那 10px 偏移，最后一行正好被压住半行 ——
-   * 375×667 实测：只留 66px 时词表最后一条（Wednesday）被盖掉一半。*/
-  padding-bottom: calc(var(--tabbar-h) + 26px + env(safe-area-inset-bottom, 0px));
+  /* 导航已移到顶部，底部只需留一点呼吸空间（含 Home 指示条） */
+  padding-bottom: calc(30px + env(safe-area-inset-bottom, 0px));
 }
 
 h1,
@@ -74,7 +74,7 @@ a {
   text-decoration: none;
 }
 
-/* 数字用等宽：词数、天数、日期这些会跳动，比例字会让整行左右抽动 */
+/* 数字一律等宽：词数、天数、音标序号会跳动，比例字会让整行左右抽动 */
 .num,
 .mono {
   font-variant-numeric: tabular-nums;
@@ -83,81 +83,64 @@ a {
 
 /* ---------- 外壳 ---------- */
 
-.app-header {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
-  min-height: 56px;
-}
-
-.app-header__titles {
-  flex: 1;
-  min-width: 0;
-}
-
-.app-header__title {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-header__sub {
-  display: block;
-  font-size: 12px;
-  font-weight: 500;
-  opacity: 0.62;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .app-main {
-  padding: 0 16px 24px;
+  padding: 20px var(--gutter) 44px;
   max-width: var(--maxw);
   margin: 0 auto;
 }
 
-/* ---------- 通用块 ---------- */
+/* 卡片模式要沉浸：隐藏顶部 chrome 后，内容自己负责安全区 */
+body.is-bare .app-main {
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+}
+
+/* ---------- 小节 ---------- */
 
 .section {
-  margin: 18px 0;
+  margin: 26px 0;
+}
+
+.section:first-of-type {
+  margin-top: 4px;
 }
 
 .section__head {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  margin: 0 4px 10px;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--rule);
 }
 
 .section__title {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--c-text);
+  white-space: nowrap;
 }
 
 .section__hint {
-  font-size: 12px;
-  opacity: 0.6;
   flex: 1;
   min-width: 0;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--c-text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* 列表行：左侧内容 + 右侧箭头/计数。
- * min-width: 0 是必须的 —— 没它时中文长标题会把右侧推到屏外。*/
+/* ---------- 列表行 ---------- */
+
 .row {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 14px 16px;
+  padding: 15px 16px;
   text-align: left;
   min-width: 0;
 }
@@ -170,15 +153,16 @@ a {
 .row__title {
   font-size: 15px;
   font-weight: 600;
+  letter-spacing: 0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .row__desc {
-  font-size: 12.5px;
-  opacity: 0.62;
-  margin-top: 2px;
+  font-size: 12px;
+  color: var(--c-text-dim);
+  margin-top: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -186,44 +170,51 @@ a {
 
 .row__tail {
   flex-shrink: 0;
-  font-size: 12.5px;
-  opacity: 0.55;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--c-text-dim);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.row + .row {
-  border-top: 1px solid var(--c-sep);
+/* 行间细线交给容器，不写在行上：有的页面把行直接铺在页面上 */
+.list .row + .row {
+  border-top: 1px solid var(--rule-soft);
 }
 
-/* 胶囊按钮。高度下限 44px —— 低于它手指点不准（iOS HIG 的 44pt 下限）。*/
+/* ---------- 按钮 ----------
+ * 方形小圆角，不做胶囊、不做光晕。
+ * 44px 是手指命中下限，低于它就点不准。*/
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 42px;
   padding: 0 18px;
-  border-radius: var(--radius-pill);
-  font-size: 15px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--rule);
+  font-size: 14px;
   font-weight: 600;
+  letter-spacing: 0.06em;
   white-space: nowrap;
-  transition: transform 0.12s ease, opacity 0.16s ease, background-color 0.16s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
 }
 
 .btn:active {
-  transform: scale(0.96);
+  transform: scale(0.985);
 }
 
 .btn:disabled {
-  opacity: 0.42;
+  opacity: 0.4;
   pointer-events: none;
 }
 
 .btn--sm {
   min-height: 34px;
-  padding: 0 14px;
-  font-size: 13.5px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
 }
 
 .btn--block {
@@ -232,38 +223,29 @@ a {
 
 .btn-row {
   display: flex;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-/* 状态徽标：分类、来源、计数 */
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
-  border-radius: var(--radius-pill);
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
-}
+/* ---------- 空态 / 加载 ---------- */
 
 .empty {
-  padding: 40px 20px;
+  padding: 44px 22px;
   text-align: center;
-  font-size: 14px;
-  opacity: 0.6;
+  font-size: 13.5px;
+  color: var(--c-text-dim);
+  line-height: 1.7;
 }
 
 .empty__title {
   font-size: 15px;
   font-weight: 600;
-  opacity: 0.9;
-  margin-bottom: 6px;
+  color: var(--c-text);
+  margin-bottom: 8px;
 }
 
-/* 长英文/长释义撑爆容器的场景 */
+/* ---------- 文本工具 ---------- */
+
 .break-anywhere {
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -284,38 +266,57 @@ a {
 /* 焦点可见：键盘用户必须能看到焦点在哪 */
 :focus-visible {
   outline: 2px solid var(--c-accent);
-  outline-offset: 2px;
-  border-radius: 6px;
+  outline-offset: 3px;
 }
 
-/* 输入框 */
+/* ---------- 输入 ----------
+ * 默认形态是「一条填写线」，不是圆角盒子 ——
+ * 检索框在词典里是索引线，加边框会把它变成另一个按钮。*/
 .input {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 14px;
-  border-radius: var(--radius-md);
+  min-height: 40px;
+  padding: 8px 0;
   font-size: 15px;
+  color: var(--c-text);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  outline: none;
+  transition: border-color 0.16s ease;
 }
 
+.input::placeholder {
+  color: var(--c-text-dim);
+  opacity: 0.85;
+}
+
+.input:focus {
+  border-bottom-color: var(--c-accent);
+}
+
+/* 写作是多行正文，不是一行检索：给它一个明确的书写区 */
 textarea.input {
   min-height: 120px;
-  line-height: 1.55;
+  padding: 12px 14px;
+  line-height: 1.65;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
   resize: vertical;
 }
 
-/* 录音小波形：三条竖条上下跳，不引 canvas */
+/* ---------- 录音波形 ---------- */
 .wave {
   display: inline-flex;
   align-items: flex-end;
   gap: 2px;
-  height: 14px;
+  height: 13px;
 }
 
 .wave i {
   display: block;
-  width: 3px;
+  width: 2px;
   height: 100%;
-  border-radius: 2px;
   background: currentColor;
   transform-origin: bottom;
   animation: wave-bounce 0.9s ease-in-out infinite;
@@ -332,7 +333,7 @@ textarea.input {
 @keyframes wave-bounce {
   0%,
   100% {
-    transform: scaleY(0.35);
+    transform: scaleY(0.3);
   }
   50% {
     transform: scaleY(1);
@@ -352,6 +353,8 @@ textarea.input {
 
 @media (min-width: 720px) {
   .app-main {
-    padding: 0 24px 32px;
+    padding-top: 28px;
+    padding-left: 32px;
+    padding-right: 32px;
   }
 }

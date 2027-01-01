@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>词镜 WordLens · 英语词库</title>
-  <meta name="description" content="手机优先的英语词库 PWA：950+ 词书、点读、跟读、听写、间隔复习，液态玻璃主题。">
-  <meta name="theme-color" content="#eef1fb" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0b0e18" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="手机优先的英语词库 PWA：950+ 词书、点读、跟读、听写、间隔复习。">
+  <meta name="theme-color" content="#f4f1e8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131210" media="(prefers-color-scheme: dark)">
 
   <!-- iOS「添加到主屏幕」：不认 manifest 的图标，只认 apple-touch-icon -->
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -19,16 +19,27 @@
   <link rel="stylesheet" href="css/base.css">
 </head>
 <body>
-  <!-- 外壳只负责「顶栏 + 内容区 + TabBar」三块，视图由 js/app.js 填进 #view。
-       不把导航放进 JS 拼字符串：它会闪烁，并且 TabBar 要在路由切换时保持不动。 -->
+  <!-- 外壳三块：刊头（刊名 + 页面标题）、索引条（主导航）、内容区。
+       导航刻意放在内容之前而不是固定在底部：
+       底部悬浮胶囊是常见 H5 模板的骨架，与本项目需要的「纸面」版式不符，
+       而且它会盖住最后一条内容（375×667 实测压掉半行）。 -->
   <header class="app-header">
-    <button class="icon-btn" id="back-btn" aria-label="返回" hidden>‹</button>
-    <div class="app-header__titles">
-      <h1 class="app-header__title" id="header-title">词镜</h1>
-      <span class="app-header__sub" id="header-sub"></span>
+    <div class="app-header__row">
+      <button class="icon-btn" id="back-btn" aria-label="返回" hidden>‹</button>
+      <div class="app-header__titles">
+        <h1 class="app-header__title" id="header-title">词库</h1>
+        <span class="app-header__sub" id="header-sub"></span>
+      </div>
+      <button class="icon-btn" id="settings-btn" aria-label="设置">⚙</button>
     </div>
-    <button class="icon-btn" id="settings-btn" aria-label="设置">⚙</button>
   </header>
+
+  <nav class="tabbar" aria-label="主导航">
+    <button class="tab" data-tab="vault" data-path="#/vault" aria-current="page"><span class="tab__idx" aria-hidden="true">01</span>词库</button>
+    <button class="tab" data-tab="read" data-path="#/read"><span class="tab__idx" aria-hidden="true">02</span>点读</button>
+    <button class="tab" data-tab="today" data-path="#/today"><span class="tab__idx" aria-hidden="true">03</span>今日</button>
+    <button class="tab" data-tab="saved" data-path="#/saved"><span class="tab__idx" aria-hidden="true">04</span>生词</button>
+  </nav>
 
   <main class="app-main" id="view" role="main">
     <div class="empty">
@@ -36,21 +47,6 @@
       <div>首次打开需要拉取词库目录</div>
     </div>
   </main>
-
-  <nav class="tabbar" aria-label="主导航">
-    <button class="tab" data-tab="vault" data-path="#/vault" aria-current="page">
-      <span class="tab__glyph" aria-hidden="true">📚</span><span>词库</span>
-    </button>
-    <button class="tab" data-tab="read" data-path="#/read">
-      <span class="tab__glyph" aria-hidden="true">🎧</span><span>点读</span>
-    </button>
-    <button class="tab" data-tab="today" data-path="#/today">
-      <span class="tab__glyph" aria-hidden="true">🌤</span><span>今日</span>
-    </button>
-    <button class="tab" data-tab="saved" data-path="#/saved">
-      <span class="tab__glyph" aria-hidden="true">⭐</span><span>生词</span>
-    </button>
-  </nav>
 
   <noscript>
     <div class="empty">
