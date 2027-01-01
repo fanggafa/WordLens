@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>词镜 WordLens · 英语词库</title>
+  <meta name="description" content="手机优先的英语词库 PWA：950+ 词书、点读、跟读、听写、间隔复习，液态玻璃主题。">
+  <meta name="theme-color" content="#eef1fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0e18" media="(prefers-color-scheme: dark)">
+
+  <!-- iOS「添加到主屏幕」：不认 manifest 的图标，只认 apple-touch-icon -->
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="词镜">
+
+  <link rel="stylesheet" href="css/glass.css">
+  <link rel="stylesheet" href="css/base.css">
+</head>
+<body>
+  <!-- 外壳只负责「顶栏 + 内容区 + TabBar」三块，视图由 js/app.js 填进 #view。
+       不把导航放进 JS 拼字符串：它会闪烁，并且 TabBar 要在路由切换时保持不动。 -->
+  <header class="app-header">
+    <button class="icon-btn" id="back-btn" aria-label="返回" hidden>‹</button>
+    <div class="app-header__titles">
+      <h1 class="app-header__title" id="header-title">词镜</h1>
+      <span class="app-header__sub" id="header-sub"></span>
+    </div>
+    <button class="icon-btn" id="settings-btn" aria-label="设置">⚙</button>
+  </header>
+
+  <main class="app-main" id="view" role="main">
+    <div class="empty">
+      <div class="empty__title">正在加载…</div>
+      <div>首次打开需要拉取词库目录</div>
+    </div>
+  </main>
+
+  <nav class="tabbar" aria-label="主导航">
+    <button class="tab" data-tab="vault" data-path="#/vault" aria-current="page">
+      <span class="tab__glyph" aria-hidden="true">📚</span><span>词库</span>
+    </button>
+    <button class="tab" data-tab="read" data-path="#/read">
+      <span class="tab__glyph" aria-hidden="true">🎧</span><span>点读</span>
+    </button>
+    <button class="tab" data-tab="today" data-path="#/today">
+      <span class="tab__glyph" aria-hidden="true">🌤</span><span>今日</span>
+    </button>
+    <button class="tab" data-tab="saved" data-path="#/saved">
+      <span class="tab__glyph" aria-hidden="true">⭐</span><span>生词</span>
+    </button>
+  </nav>
+
+  <noscript>
+    <div class="empty">
+      <div class="empty__title">需要开启 JavaScript</div>
+      <div>词镜是纯前端应用，关掉 JS 就无法加载词库。</div>
+    </div>
+  </noscript>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# 依赖与产物
+node_modules/
+dist/
+.npm-cache/
+
+# 目录抓取的中间缓存（npm run catalog 会生成，200KB，不入库）
+.files.json
+.pkg.json
+.tree.json
+
+# 本地实测截图 / 临时产物
+shot-*.png
+*.pcap
+
+# 临时验证脚本（跑完即删，不提交）
+scripts/.*.mjs
+scripts/.*.txt
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
+
+# 个人笔记
+notes/

@@ -1,0 +1,37 @@
+{
+  "note": "今日学习的分级路径。改范围不用改代码，只改这个文件。",
+  "stages": [
+    {
+      "id": "starter",
+      "name": "入门",
+      "from": 1,
+      "to": 20,
+      "wordsPerDay": 8,
+      "source": "新概念英语第一册 1–20"
+    },
+    {
+      "id": "basic",
+      "name": "基础",
+      "from": 21,
+      "to": 60,
+      "wordsPerDay": 12,
+      "source": "新概念英语第一册 21–60"
+    },
+    {
+      "id": "advanced",
+      "name": "进阶",
+      "from": 61,
+      "to": 96,
+      "wordsPerDay": 16,
+      "source": "新概念英语第二册 1–96"
+    },
+    {
+      "id": "expert",
+      "name": "高阶",
+      "from": 97,
+      "to": 156,
+      "wordsPerDay": 20,
+      "source": "新概念英语第三 / 第四册"
+    }
+  ]
+}

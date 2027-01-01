@@ -1,0 +1,26 @@
+{
+  "name": "wordlens",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "词镜 WordLens：英语词库 · 点读 · 跟读 · 间隔复习，液态玻璃主题的纯静态 PWA",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "test": "node --test",
+    "catalog": "node scripts/fetch-catalog.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "check:encoding": "node scripts/check-encoding.mjs",
+    "check:catalog": "node scripts/validate-catalog.mjs",
+    "check:sw": "node scripts/check-sw.mjs",
+    "next-version": "node scripts/next-version.mjs",
+    "verify": "npm run check:encoding && npm run check:catalog && npm run check:sw && npm test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fanggafa/WordLens.git"
+  },
+  "license": "MIT"
+}

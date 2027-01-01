@@ -1,0 +1,809 @@
+/* glass.css —— Liquid Glass 主题：全部材质参数 + 玻璃组件。
+ *
+ * 设计原则（对应 PRD §4）：
+ * 1. 参数集中：模糊半径、透明度、高光强度、圆角全在 :root，组件只引用变量。
+ * 2. 层次靠「叠」不靠「描边」：底图渐变 → 光斑层 → 玻璃面板，三层叠加才有深度。
+ * 3. 必须能降级：不支持 backdrop-filter 时回退到半透明纯色，不能直接隐掉。
+ *
+ * 性能约束（PRD §7）：backdrop-filter 的开销与「面积 × 层数」成正比。
+ * 所以只给「看得见背景的大块」加材质（卡片、导航、弹层），
+ * 不给每个 chip / 每个列表行都加 —— 那会把低端机拉到 20fps。*/
+
+:root {
+  /* ---- 材质参数 ---- */
+  --glass-blur: 18px;
+  --glass-sat: 180%;
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-bg-strong: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.7);
+  --glass-highlight: rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 10px 30px rgba(23, 32, 64, 0.12);
+  --glass-shadow-lift: 0 16px 40px rgba(23, 32, 64, 0.2);
+
+  /* ---- 圆角 ---- */
+  --radius-lg: 24px;
+  --radius-md: 18px;
+  --radius-sm: 12px;
+  --radius-pill: 999px;
+
+  /* ---- 语义色 ---- */
+  --c-bg: #eef1fb;
+  --c-text: #18203a;
+  --c-text-dim: #5b6480;
+  --c-sep: rgba(24, 32, 58, 0.1);
+  --c-accent: #5a4ff3;
+  --c-accent-2: #b54bff;
+  --c-ok: #0f9d70;
+  --c-warn: #c77400;
+  --c-bad: #d64545;
+  --c-on-accent: #ffffff;
+
+  /* ---- 尺寸 ---- */
+  --tabbar-h: 66px;
+  --maxw: 720px;
+
+  /* 底图：蓝紫 + 青绿两束光 */
+  --bg-a: #dfe6ff;
+  --bg-b: #f6e8ff;
+  --bg-c: #d8f6f0;
+  --bg-d: #fdf3e2;
+}
+
+/* 深色不是把浅色反相，而是重新调一组低饱和底图 ——
+ * 直接把 #eef1fb 翻成 #111 会让玻璃面板发灰发脏 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --glass-bg: rgba(28, 32, 48, 0.55);
+    --glass-bg-strong: rgba(32, 37, 56, 0.82);
+    --glass-border: rgba(255, 255, 255, 0.14);
+    --glass-highlight: rgba(255, 255, 255, 0.22);
+    --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    --glass-shadow-lift: 0 16px 44px rgba(0, 0, 0, 0.55);
+
+    --c-bg: #0b0e18;
+    --c-text: #eceffa;
+    --c-text-dim: #9aa3bd;
+    --c-sep: rgba(255, 255, 255, 0.1);
+    --c-accent: #8f86ff;
+    --c-accent-2: #d78bff;
+    --c-ok: #3ecf9a;
+    --c-warn: #ffb54d;
+    --c-bad: #ff7b7b;
+    --c-on-accent: #0b0e18;
+
+    --bg-a: #101a3a;
+    --bg-b: #24143a;
+    --bg-c: #062a2c;
+    --bg-d: #2a1a10;
+  }
+}
+
+/* 手动主题覆盖（设置里切「浅色 / 深色 / 跟系统」）*/
+html[data-theme='light'] {
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-bg-strong: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.7);
+  --glass-highlight: rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 10px 30px rgba(23, 32, 64, 0.12);
+  --glass-shadow-lift: 0 16px 40px rgba(23, 32, 64, 0.2);
+  --c-bg: #eef1fb;
+  --c-text: #18203a;
+  --c-text-dim: #5b6480;
+  --c-sep: rgba(24, 32, 58, 0.1);
+  --c-accent: #5a4ff3;
+  --c-accent-2: #b54bff;
+  --c-ok: #0f9d70;
+  --c-warn: #c77400;
+  --c-bad: #d64545;
+  --c-on-accent: #ffffff;
+  --bg-a: #dfe6ff;
+  --bg-b: #f6e8ff;
+  --bg-c: #d8f6f0;
+  --bg-d: #fdf3e2;
+}
+
+html[data-theme='dark'] {
+  --glass-bg: rgba(28, 32, 48, 0.55);
+  --glass-bg-strong: rgba(32, 37, 56, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-highlight: rgba(255, 255, 255, 0.22);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --glass-shadow-lift: 0 16px 44px rgba(0, 0, 0, 0.55);
+  --c-bg: #0b0e18;
+  --c-text: #eceffa;
+  --c-text-dim: #9aa3bd;
+  --c-sep: rgba(255, 255, 255, 0.1);
+  --c-accent: #8f86ff;
+  --c-accent-2: #d78bff;
+  --c-ok: #3ecf9a;
+  --c-warn: #ffb54d;
+  --c-bad: #ff7b7b;
+  --c-on-accent: #0b0e18;
+  --bg-a: #101a3a;
+  --bg-b: #24143a;
+  --bg-c: #062a2c;
+  --bg-d: #2a1a10;
+}
+
+/* ---------- 动态底图 ----------
+ * 固定定位 + 不参与滚动：底图跟着页面走会每帧重绘。
+ * 动画只改 transform / opacity，能走合成层。*/
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  inset: -20%;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(45% 40% at 18% 12%, var(--bg-a) 0%, transparent 68%),
+    radial-gradient(40% 38% at 82% 20%, var(--bg-b) 0%, transparent 70%),
+    radial-gradient(50% 45% at 25% 88%, var(--bg-c) 0%, transparent 72%),
+    radial-gradient(42% 40% at 78% 82%, var(--bg-d) 0%, transparent 70%),
+    var(--c-bg);
+  animation: bg-drift 36s ease-in-out infinite alternate;
+}
+
+/* 第二层：极淡噪点，让大面积渐变不至于「塑料」*/
+body::after {
+  z-index: -1;
+  inset: 0;
+  opacity: 0.35;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.5) 0.5px, transparent 0.5px);
+  background-size: 3px 3px;
+  animation: none;
+}
+
+@keyframes bg-drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(-2%, 1.5%, 0) scale(1.06);
+  }
+}
+
+/* ---------- 玻璃基础件 ----------*/
+.glass {
+  position: relative;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  background-clip: padding-box;
+}
+
+/* 边缘高光：用渐变叠一层，比 border 亮边自然，且不占布局 */
+.glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    150deg,
+    var(--glass-highlight) 0%,
+    transparent 28%,
+    transparent 62%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  opacity: 0.55;
+}
+
+.glass--strong {
+  background: var(--glass-bg-strong);
+}
+
+.glass--flat {
+  box-shadow: none;
+}
+
+.glass--pad {
+  padding: 16px;
+}
+
+/* 不支持 backdrop-filter 时的降级：不模糊但保留半透明层次。
+ * 不能直接隐藏 —— 那会让整个界面变白底黑字，玻璃感全部消失。*/
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .app-header,
+  .tabbar {
+    background: var(--glass-bg-strong);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .glass::before,
+  body::after {
+    display: none;
+  }
+}
+
+/* ---------- 顶栏 ----------*/
+.app-header {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+  font-size: 17px;
+  line-height: 1;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  transition: transform 0.12s ease;
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+/* ---------- 底部悬浮胶囊 TabBar ----------*/
+.tabbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  gap: 2px;
+  padding: 6px;
+  width: min(calc(100% - 24px), 420px);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow-lift);
+  -webkit-backdrop-filter: blur(20px) saturate(200%);
+  backdrop-filter: blur(20px) saturate(200%);
+  /* 滚动时靠 JS 改这个变量做动态透明（见 app.js 的 bindScrollFade）*/
+  --tabbar-fade: 1;
+  opacity: var(--tabbar-fade);
+  transition: opacity 0.2s ease;
+}
+
+.tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 0 4px;
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--c-text-dim);
+  transition: color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+
+.tab__glyph {
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.tab[aria-current='page'] {
+  color: var(--c-accent);
+  background: color-mix(in oklab, var(--c-accent) 12%, transparent);
+}
+
+.tab:active {
+  transform: scale(0.94);
+}
+
+/* ---------- 输入框材质 ----------
+ * 只写 padding / 圆角的话输入框会退回浏览器原生样子（白底 + 黑边），
+ * 在毛玻璃面板里像一块贴上去的纸。背景与边框属于材质，所以放这个文件。*/
+.input {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  color: var(--c-text);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.input::placeholder {
+  color: var(--c-text-dim);
+  opacity: 0.75;
+}
+
+.input:focus {
+  border-color: color-mix(in oklab, var(--c-accent) 60%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--c-accent) 16%, transparent);
+}
+
+/* 搜索类 input 去掉 Safari 自带的圆角与清除按钮底色 */
+input[type='search'].input {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* ---------- 按钮材质 ----------*/
+.btn--primary {
+  color: var(--c-on-accent);
+  background: linear-gradient(145deg, var(--c-accent), var(--c-accent-2));
+  box-shadow: 0 8px 20px color-mix(in oklab, var(--c-accent) 35%, transparent);
+}
+
+/* 按压光晕：用更大的一圈投影，不靠 JS */
+.btn--primary:active {
+  box-shadow: 0 4px 12px color-mix(in oklab, var(--c-accent) 45%, transparent),
+    0 0 0 6px color-mix(in oklab, var(--c-accent) 16%, transparent);
+}
+
+.btn--ghost {
+  color: var(--c-text);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.btn--quiet {
+  color: var(--c-accent);
+  background: color-mix(in oklab, var(--c-accent) 10%, transparent);
+}
+
+.btn--danger {
+  color: var(--c-bad);
+  background: color-mix(in oklab, var(--c-bad) 12%, transparent);
+}
+
+/* ---------- 列表容器 / 卡片 ----------*/
+.list {
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+}
+
+.card {
+  padding: 16px;
+  border-radius: var(--radius-lg);
+}
+
+/* ---------- 词库：分类格 ----------*/
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 560px) {
+  .cat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  min-height: 86px;
+  text-align: left;
+  border-radius: var(--radius-md);
+  transition: transform 0.14s ease, box-shadow 0.16s ease;
+}
+
+.cat-card:active {
+  transform: scale(0.97);
+}
+
+.cat-card__name {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.cat-card__meta {
+  margin-top: auto;
+  font-size: 11.5px;
+  color: var(--c-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 词条行 ----------*/
+.word-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  width: 100%;
+  text-align: left;
+}
+
+.word-row__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.word-row__word {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+}
+
+.word-row__meaning {
+  font-size: 12.5px;
+  color: var(--c-text-dim);
+  /* 释义一行截断：列表里不展示全句，点开卡片再看 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.word-row__phon {
+  font-size: 12px;
+  color: var(--c-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 词条之间要一条分割线：
+ * 释义是暗色、音标也是暗色，一列排下来没有分隔时整块粘在一起，
+ * 用户很难判断自己念到第几行。*/
+.word-row + .word-row {
+  border-top: 1px solid var(--c-sep);
+}
+
+/* ---------- 翻卡（3D）--------*/
+.flip-stage {
+  perspective: 1200px;
+}
+
+.flip {
+  position: relative;
+  width: 100%;
+  min-height: 320px;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+}
+
+.flip.is-back {
+  transform: rotateY(180deg);
+}
+
+.flip__face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  border-radius: var(--radius-lg);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  overflow: auto;
+}
+
+.flip__face--back {
+  transform: rotateY(180deg);
+}
+
+.flip__word {
+  font-size: 32px;
+  font-weight: 750;
+  letter-spacing: 0.4px;
+  overflow-wrap: anywhere;
+}
+
+.flip__phon {
+  font-size: 14px;
+  color: var(--c-text-dim);
+}
+
+.flip__meaning {
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.flip__example {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--c-sep);
+  font-size: 13.5px;
+  color: var(--c-text-dim);
+  font-style: italic;
+}
+
+/* 翻牌时子元素不能因为 preserve-3d 而模糊（旧版 Safari）*/
+.flip__face > * {
+  transform: translateZ(0.01px);
+}
+
+/* ---------- 点读：句子列表 ----------*/
+.sentence {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  text-align: left;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  line-height: 1.55;
+  transition: background-color 0.16s ease;
+}
+
+.sentence + .sentence {
+  margin-top: 2px;
+}
+
+.sentence__time {
+  flex-shrink: 0;
+  width: 46px;
+  font-size: 11.5px;
+  color: var(--c-text-dim);
+  font-variant-numeric: tabular-nums;
+  padding-top: 2px;
+}
+
+.sentence__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.sentence.is-current {
+  background: color-mix(in oklab, var(--c-accent) 14%, transparent);
+}
+
+.sentence.is-current .sentence__time {
+  color: var(--c-accent);
+  font-weight: 700;
+}
+
+/* 已入生词本的词：下划线 + 小绿点（PRD 3.2）*/
+.w.saved {
+  border-bottom: 1px solid color-mix(in oklab, var(--c-ok) 70%, transparent);
+  position: relative;
+}
+
+.w.saved::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--c-ok);
+}
+
+/* ---------- 面板 / 弹层 ----------*/
+.sheet-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(10, 14, 26, 0.42);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  animation: mask-in 0.18s ease;
+}
+
+@keyframes mask-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.sheet {
+  width: min(100%, 560px);
+  max-height: 86vh;
+  overflow: auto;
+  padding: 8px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  border-bottom: 0;
+  box-shadow: var(--glass-shadow-lift);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  animation: sheet-up 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(18px);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (min-width: 720px) {
+  .sheet-mask {
+    align-items: center;
+  }
+
+  .sheet {
+    border-radius: var(--radius-lg);
+    border-bottom: 1px solid var(--glass-border);
+  }
+}
+
+.sheet__grab {
+  width: 38px;
+  height: 4px;
+  margin: 6px auto 12px;
+  border-radius: 999px;
+  background: var(--c-sep);
+}
+
+.sheet__title {
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.sheet__desc {
+  font-size: 13px;
+  color: var(--c-text-dim);
+  line-height: 1.6;
+}
+
+/* Toast：底部浮现，不阻挡点击 */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(8px);
+  z-index: 80;
+  max-width: calc(100% - 48px);
+  padding: 10px 18px;
+  border-radius: var(--radius-pill);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--c-on-accent);
+  background: color-mix(in oklab, var(--c-text) 88%, transparent);
+  box-shadow: var(--glass-shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.toast.is-on {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ---------- 分段控件（子 Tab）--------*/
+.segmented {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+}
+
+.segmented__item {
+  flex: 1;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--c-text-dim);
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.segmented__item[aria-selected='true'] {
+  color: var(--c-on-accent);
+  background: linear-gradient(140deg, var(--c-accent), var(--c-accent-2));
+}
+
+/* ---------- 进度条 / 统计块 ----------*/
+.bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--c-sep);
+  overflow: hidden;
+}
+
+.bar__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--c-accent), var(--c-accent-2));
+  transition: width 0.3s ease;
+}
+
+.stat-row {
+  display: flex;
+  gap: 10px;
+}
+
+.stat {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 10px;
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+.stat__num {
+  font-size: 22px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.stat__label {
+  font-size: 11.5px;
+  color: var(--c-text-dim);
+  margin-top: 2px;
+}
+
+/* ---------- 听写 / 句型 / 短写 ----------*/
+.qa-item {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+}
+
+.qa-item + .qa-item {
+  margin-top: 8px;
+}
+
+.qa-item.is-right {
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--c-ok) 55%, transparent);
+}
+
+.qa-item.is-wrong {
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--c-bad) 55%, transparent);
+}
+
+.qa-answer {
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.text-ok {
+  color: var(--c-ok);
+}
+
+.text-bad {
+  color: var(--c-bad);
+}
+
+.text-dim {
+  color: var(--c-text-dim);
+}
+
+/* 录音按钮在录时变红，并显示波形 */
+.rec-btn.is-rec {
+  color: #fff;
+  background: var(--c-bad);
+}
+
+/* 深色下主按钮的投影要跟着变淡，否则像一团光晕 */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme='light']) .btn--primary {
+    box-shadow: 0 8px 20px color-mix(in oklab, var(--c-accent) 28%, transparent);
+  }
+}

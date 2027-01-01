@@ -1,0 +1,138 @@
+# 部署与 PWA
+
+> 本项目**没有构建步骤**。仓库根目录就是可部署产物（除了 `tests/ docs/ scripts/`）。
+
+## 1. 为什么不需要构建
+
+`index.html` 直接用 `<script type="module" src="js/app.js">` 加载源码：
+
+- 没有 JSX / TS / CSS 预处理，浏览器原生能跑
+- 零依赖，不需要打包去重
+- 代价：首屏会发多个小请求（约 20 个模块）。HTTP/2 下这是毫秒级开销，
+  而 PWA 装到桌面后它们全部走 Service Worker 本地缓存
+
+如果将来引入了需要编译的东西（比如 `.vue`），才需要补构建。
+
+## 2. 本地预览
+
+```bash
+npm run dev          # http://127.0.0.1:5273
+```
+
+`scripts/serve.mjs` 是零依赖静态服务器（不用 python：Windows 上 `python` 命令常常不存在）。
+
+### 2.1 麦克风与 Service Worker 的硬限制
+
+两者都需要**安全上下文**：
+
+| 访问方式 | Service Worker | 麦克风（跟读） |
+|---|---|---|
+| `http://localhost:5273` | ✅ | ✅ |
+| `http://127.0.0.1:5273` | ✅ | ✅ |
+| `http://192.168.x.x:5273`（手机同 Wi-Fi） | ❌ | ❌ |
+| HTTPS（GitHub Pages） | ✅ | ✅ |
+
+> 所以「手机连电脑局域网 IP 试跟读」是走不通的，浏览器会直接拒。
+> 要真机验跟读，用 GitHub Pages 链接（或任意 HTTPS 隧道）。
+
+## 3. 部署到 GitHub Pages
+
+仓库已带 `.github/workflows/deploy-pages.yml`，合并进 `main` 就自动部署。
+
+**一次性设置**（只需做一次）：
+
+1. 仓库 Settings → Pages → Source 选 **GitHub Actions**
+2. 第一次 push `main` 后，Actions 里会出现 `Deploy to GitHub Pages`
+3. 地址是 `https://<用户名>.github.io/<仓库名>/`
+
+### 3.1 部署内容是一份白名单
+
+`deploy-pages.yml` 里只拷这些进 `_site`：
+
+```
+index.html  manifest.webmanifest  sw.js
+css/  js/  data/  icons/  vendor/
+```
+
+`tests/ scripts/ docs/ .github/` 都不上 CDN。
+
+### 3.2 为什么用 hash 路由（以及为什么不能改）
+
+GitHub Pages **不支持 rewrite**：请求 `/vault` 时它去找 `vault` 这个文件，
+找不到就是 404。hash 路由下服务器永远只看到 `index.html`，零配置就能上线。
+
+> 直接后果：分享出去的链接必须带 `#`，例如
+> `https://x.github.io/wordlens/#/vault/c05/c05-001`。
+> 把 `#` 去掉的链接一定 404，这不是 bug。
+
+### 3.3 子目录部署
+
+因为所有资源引用都是**相对路径**（`css/glass.css`、`data/catalog.json`，
+不带开头的 `/`），部署到 `https://x.github.io/wordlens/` 这种子目录直接可用，无需配置。
+
+> 有测试守着：`tests/structure.test.js` 会报出任何 `fetch('/...')` 形式的绝对路径。
+
+## 4. 安装到手机桌面
+
+| 平台 | 步骤 |
+|---|---|
+| iPhone | **Safari** 打开 → 分享 → 「添加到主屏幕」 |
+| Android | Chrome 打开 → 菜单 → 「安装应用」/「添加到主屏幕」 |
+
+两件事容易被忽略：
+
+- **iOS 只认 `apple-touch-icon`**，不认 manifest 里的 `icons`。缺了它桌面图标会退化成页面截图。
+  已有测试和 CI 断言都守着这项。
+- **iPhone 只能用 Safari**。微信 / Chrome for iOS 内建的是 WKWebView，
+  「添加到主屏幕」出来的不是 PWA。
+
+## 5. PWA 缓存策略
+
+| 资源 | 策略 | 关键点 |
+|---|---|---|
+| 外壳（HTML/CSS/JS/目录/图标） | 安装时逐条预缓存 | 单条失败只 warn，不阻断安装 |
+| 词书原始文件（raw.githubusercontent.com） | CacheFirst + 上限 60 本 | 否则安装会吞几十 MB |
+| 导航请求 | 失败时回退 `index.html` | hash 路由刷新子页靠它 |
+
+### 5.1 发版必须换缓存名
+
+缓存名是 `wordlens-shell-${SW_VERSION}`，而 `SW_VERSION` 必须等于 `package.json` 的
+`version` —— `npm run check:sw` 会拦住不一致的提交。
+
+这条不是形式主义。固定 cacheName + 长保留期会有两种事故：
+
+| 事故 | 现象 |
+|---|---|
+| cacheName 不变 | 用户手机上永久停在旧 JS，改了也不生效 |
+| 词书缓存无上限 | 越缓越多，手机存储被吃满 |
+
+### 5.2 验证发版真的生效
+
+打开 DevTools → Application：
+
+1. **Cache Storage** 里应该只有一个 `wordlens-shell-<新版本号>`
+2. **Service Workers** 里状态是 `activated and is running`
+3. 硬刷新一次，确认文件列表里变成了新版本
+
+看不到新缓存名 = 没发出去（或浏览器还在用旧 SW，关掉所有标签页重开）。
+
+## 6. 故障速查
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 页面空白，Console 报 `Failed to fetch dynamically imported module` | 某个 js 文件 404 | 看 `sw.js` 的 `SHELL` 是否漏了新文件 |
+| 改了代码刷新没变化 | Service Worker 在用旧缓存 | DevTools → Application → Unregister，或换版本号 |
+| 分类页空白但控制台无错 | `data/catalog.json` 没进预缓存 | 跑 `npm run check:sw` |
+| 词书一直转圈/失败 | GitHub raw 不可达（大陆常见） | 重试；多次失败开代理 |
+| 卡片模式无法翻面 | `transform-style: preserve-3d` 被父层 `overflow:hidden` 阻断 | 看 `.flip` 的祖先有没有 `overflow` |
+| 跟读按钮报错 | 非安全上下文 | 用 localhost 或 HTTPS |
+| 深色下白底黑字发灰 | 固定深色容器里用了主题变量 | 固定背景区域内部的文字必须用固定色 |
+| 部署后刷新 404 | 缺 rewrite | 本项目用 hash 路由，不应出现；检查链接是否丢了 `#` |
+
+## 7. 回滚
+
+Pages 部署没有版本目录。回滚 = 在 `main` 上 revert 那笔提交，再推一次。
+大约 1 分钟后线上回到旧版。
+
+> 用户的本地数据（生词本 / 进度）不会因为回滚丢失 —— 它们在 localStorage 里，
+> 而回滚不会改存储键。

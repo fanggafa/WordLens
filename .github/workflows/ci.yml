@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# 同一分支的新推送取消旧的进行中任务
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: 检查与测试
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20.x, 22.x]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 编码检查靠 git ls-files 拿全量文件列表
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      # 本项目零运行依赖、零构建，所以没有 npm ci 这一步。
+      # 需要依赖时再补，别为了「看起来规范」先加一个空 install。
+      - name: 编码检查（防中文乱码）
+        run: npm run check:encoding
+
+      - name: 词库目录校验
+        run: npm run check:catalog
+
+      - name: Service Worker 校验
+        run: npm run check:sw
+
+      - name: 单元测试
+        run: npm test
+
+      # 上面三个脚本都是「读代码做断言」，下面这组检查的是「真文件在不在」——
+      # 两种手段互补：文件被 .gitignore 排掉、图标漏提交，前者都发现不了。
+      - name: 校验可部署产物齐全
+        run: |
+          set -e
+          check() { test -f "$1" || { echo "缺少 $1：$2"; exit 1; }; }
+          check index.html                "页面入口"
+          check manifest.webmanifest       "PWA manifest（缺了无法安装）"
+          check sw.js                     "Service Worker（缺了无法离线）"
+          check icons/icon-192.png        "192 图标"
+          check icons/icon-512.png        "512 图标"
+          check icons/apple-touch-icon.png "iOS 主屏图标（缺了会退化成页面截图）"
+          check data/catalog.json         "词库目录（缺了列表空白）"
+          check data/path.json            "学习路径"
+          check vendor/xlsx.full.min.js   "表格解析库（缺了词书打不开）"
+          grep -q 'apple-touch-icon'  index.html || { echo "index.html 未引用 apple-touch-icon"; exit 1; }
+          grep -q 'rel="manifest"'    index.html || { echo "index.html 未引用 manifest"; exit 1; }
+          echo "✓ 可部署产物齐全"
