@@ -44,8 +44,19 @@ jobs:
       - name: Service Worker 校验
         run: npm run check:sw
 
-      - name: 单元测试
-        run: npm test
+      # 跑三个时区，不是重复劳动，是抓一类劫难性的 bug：
+      # runner 本身是 UTC，而开发机通常在北京（+08:00）。
+      # 只要测试里写了 new Date('2027-01-01T07:30:00+08:00') 这种绝对时刻，
+      # 本地绿、CI 必红（同一个时刻在 UTC 是前一天 23:30）——
+      # 本项目就是因此连红四次，且错误信息看起来像「实现坏了」。
+      # 三个时区覆盖「东八区 / UTC / 西八区」，一天两头全包。
+      - name: 单元测试（UTC / 东八 / 西八各一遍）
+        run: |
+          set -e
+          for tz in UTC Asia/Shanghai America/Los_Angeles; do
+            echo "--- TZ=$tz ---"
+            TZ="$tz" npm test
+          done
 
       # 上面三个脚本都是「读代码做断言」，下面这组检查的是「真文件在不在」——
       # 两种手段互补：文件被 .gitignore 排掉、图标漏提交，前者都发现不了。

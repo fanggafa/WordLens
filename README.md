@@ -29,12 +29,13 @@ npm run dev      # http://127.0.0.1:5387（零依赖静态服务器）
 |---|---|
 | `npm run dev` | 本地预览（127.0.0.1:5387；端口被占时用 `PORT=xxxx npm run dev`） |
 | `npm test` | `node --test`，不需要安装任何包 |
-| `npm run verify` | **提交前跑这个**：编码 + 目录 + SW + 测试 |
+| `npm run verify` | **提交前跑这个**：编码 + 目录 + SW + 多时区测试 |
 | `npm run catalog` | 重生成 `data/catalog.json`（上游增书时用） |
 | `npm run icons` | 重生成 PWA 图标 |
 | `npm run check:encoding` | 编码守卫（防中文被写坏） |
 | `npm run check:catalog` | 词库目录 / 学习路径结构校验 |
 | `npm run check:sw` | Service Worker 校验（版本号 + 预缓存清单） |
+| `npm run check:tz` | 在 UTC / 东八 / 西八各跑一遍测试（防「本地绿 CI 红」） |
 | `npm run next-version` | 按提交类型推算下个版本号（见 [versioning](docs/versioning.md)） |
 
 环境要求：Node.js ≥ 18。**无需 `npm install`**（没有任何依赖）。
@@ -131,7 +132,7 @@ wordlens/
 | **词书数据** | 绝不入库；只存路径表 `data/catalog.json` |
 | **加新的 js/css** | 必须同步 `sw.js` 的 `SHELL`，否则离线白屏（有测试） |
 | **改版本号** | 必须同步 `sw.js` 的 `SW_VERSION`（有检查） |
-| **测试** | `node:test`，不装 vitest；纯函数优先 |
+| **测试** | `node:test`，不装 vitest；纯函数优先；**不许依赖机器时区**（沙箱：本地跑了绿、CI 可能红） |
 | **主基准宽度** | 375×667；布局结论必须带宽度 |
 | **注释** | 中文，写「为什么」，不写「做了什么」 |
 

@@ -9,7 +9,7 @@
  * 用户手机上会永久停在旧代码上（改了 JS 也不生效），而且很难察觉。
  * SW_VERSION 必须与 package.json 的 version 一致，有脚本守着。*/
 
-const SW_VERSION = '1.0.3'
+const SW_VERSION = '1.0.4'
 
 const SHELL_CACHE = `wordlens-shell-${SW_VERSION}`
 const RAW_CACHE = `wordlens-raw-${SW_VERSION}`
