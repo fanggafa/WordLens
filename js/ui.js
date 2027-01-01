@@ -159,6 +159,27 @@ export function emptyState(title, desc = '', actionHtml = '') {
   </div>`
 }
 
+/** 分页条。列表超过一页时显示，只有一页时返回空串（不占位、不出现空按钮）。
+ *
+ * 为什么放在 ui.js：词表（2798 词）和词书列表（328 本）都要分页，
+ * 两处各写一遍必然改一处忘一处（conventions §8）。
+ *
+ * 三个按钮用 `data-act`，由调用方的容器代理接管 —— 与项目里其他交互一致，
+ * 重渲染后不需要重新绑事件。禁用态用 disabled 而不是隐藏：
+ * 位置固定，翻到最后一页时按钮不会突然消失导致整行跳动。*/
+export function pagerHtml(view) {
+  if (!view || view.pageCount <= 1) return ''
+  const range = `第 ${view.start + 1}–${view.end} 条 · 共 ${view.total}`
+  return `<div class="pager">
+    <div class="pager__range num">${range}</div>
+    <div class="pager__row">
+      <button class="pager__move" data-act="page-prev"${view.hasPrev ? '' : ' disabled'}>上一页</button>
+      <div class="pager__pos num"><b>${view.page}</b> / ${view.pageCount}</div>
+      <button class="pager__move" data-act="page-next"${view.hasNext ? '' : ' disabled'}>下一页</button>
+    </div>
+  </div>`
+}
+
 /** 释义渲染：词性一列 + 释义一列，所有行从同一条竖线起头。
  *
  * 为什么不直接把 meaning 丢进一个 div：外层是 `text-align: center`（词头要居中），

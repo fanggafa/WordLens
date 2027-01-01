@@ -1,7 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { getBook, getCategory, pickRandom, rawUrl, searchBooks, searchEntries } from '../js/catalog.js'
+import {
+  PAGE_SIZE,
+  getBook,
+  getCategory,
+  paginate,
+  pickRandom,
+  rawUrl,
+  searchBooks,
+  searchEntries,
+} from '../js/catalog.js'
 
 const CATALOG = {
   source: { rawBase: 'https://raw.example/base/' },
@@ -99,4 +108,80 @@ test('pickRandom 不改原数组', () => {
 
 test('pickRandom 数量超过总数时全给', () => {
   assert.equal(pickRandom([{ word: 'a' }], 10).length, 1)
+})
+
+/* 分页是「几千行不分页」那个问题的修法，逻辑必须钉死：
+ * 页码越界、总数为 0、恰好整除，三种边界都得对，
+ * 否则界面上会出现「没有匹配」但其实有数据。 */
+
+const makeList = (n) => Array.from({ length: n }, (_, i) => ({ word: `w${i + 1}` }))
+
+test('paginate 第一页返回前 50 条，边界与计数正确', () => {
+  const view = paginate(makeList(120), 1)
+  assert.equal(view.items.length, PAGE_SIZE)
+  assert.equal(view.page, 1)
+  assert.equal(view.pageCount, 3)
+  assert.equal(view.total, 120)
+  assert.equal(view.start, 0)
+  assert.equal(view.end, 50)
+  assert.equal(view.hasPrev, false)
+  assert.equal(view.hasNext, true)
+  assert.equal(view.items[0].word, 'w1')
+})
+
+test('paginate 末页只返回剩余条数', () => {
+  const view = paginate(makeList(120), 3)
+  assert.equal(view.items.length, 20)
+  assert.equal(view.start, 100)
+  assert.equal(view.end, 120)
+  assert.equal(view.hasPrev, true)
+  assert.equal(view.hasNext, false)
+  assert.equal(view.items[0].word, 'w101')
+})
+
+test('paginate 把越界页码夹回合法范围（不回空列表）', () => {
+  // 筛选后结果变少时页码会越界，不夹紧就会显示「没有匹配」
+  assert.equal(paginate(makeList(120), 99).page, 3)
+  assert.equal(paginate(makeList(120), 99).items.length, 20)
+  assert.equal(paginate(makeList(120), 0).page, 1)
+  assert.equal(paginate(makeList(120), -5).page, 1)
+  assert.equal(paginate(makeList(120), 'abc').page, 1)
+})
+
+test('paginate 对空列表返回 1 页而不是 0 页（避免「1 / 0」）', () => {
+  const view = paginate([], 3)
+  assert.equal(view.items.length, 0)
+  assert.equal(view.page, 1)
+  assert.equal(view.pageCount, 1)
+  assert.equal(view.total, 0)
+  assert.equal(view.hasPrev, false)
+  assert.equal(view.hasNext, false)
+})
+
+test('paginate 恰好整除时不多出一个空页', () => {
+  const view = paginate(makeList(100), 2)
+  assert.equal(view.pageCount, 2)
+  assert.equal(view.items.length, 50)
+  assert.equal(view.hasNext, false)
+})
+
+test('paginate 支持自定义 pageSize，且非法值回落到默认', () => {
+  assert.equal(paginate(makeList(10), 1, 5).items.length, 5)
+  assert.equal(paginate(makeList(10), 1, 5).pageCount, 2)
+  // 0 / 负数 / NaN 不能让 size 变成 0 或 Infinity
+  assert.equal(paginate(makeList(10), 1, 0).items.length, Math.min(10, PAGE_SIZE))
+  assert.equal(paginate(makeList(10), 1, -3).items.length, Math.min(10, PAGE_SIZE))
+  assert.equal(paginate(makeList(10), 1, 'x').items.length, Math.min(10, PAGE_SIZE))
+})
+
+test('paginate 不改原数组', () => {
+  const list = makeList(10)
+  const snapshot = list.map((e) => e.word).join(',')
+  paginate(list, 2, 3)
+  assert.equal(list.map((e) => e.word).join(','), snapshot)
+})
+
+test('paginate 对非数组输入不崩（视图层可能传 undefined）', () => {
+  assert.equal(paginate(null).items.length, 0)
+  assert.equal(paginate(undefined).page, 1)
 })

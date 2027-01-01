@@ -3,9 +3,9 @@
 // 数据链路：catalog.json（本地，只有路径） → 按需 fetch 上游 xlsx → 解析 → IndexedDB 缓存。
 // 所以第一次打开一本词书会有一次网络等待，第二次就是本地秒开。
 
-import { getBook, getCategory, loadBookWords, searchBooks } from './catalog.js'
+import { PAGE_SIZE, getBook, getCategory, loadBookWords, paginate, searchBooks } from './catalog.js'
 import { oneLine } from './parse.js'
-import { emptyState, escapeHtml, openSheet, sensesHtml, skeleton, toast, tokenize } from './ui.js'
+import { emptyState, escapeHtml, openSheet, pagerHtml, sensesHtml, skeleton, toast, tokenize } from './ui.js'
 import { canSpeak, speak } from './speech.js'
 import * as store from './store.js'
 
@@ -107,11 +107,22 @@ export function renderCategory(ctx, catId) {
   const html = `
     <div class="doc-head">
       <div class="doc-head__title">${escapeHtml(category.name)}</div>
-      <div class="doc-head__meta">${escapeHtml(category.dir)} · ${category.count} 本词书</div>
+      <div class="doc-head__meta">${category.count} 本词书</div>
     </div>
-    <div class="section">
-      <div class="list">
-        ${category.books
+    <div class="section" id="book-area"></div>
+  `
+
+  // 分类页也要分页：最大的分类有 328 本词书，一次全渲染同样是几千像素的列表。
+  // 与词表共用 paginate()/pagerHtml()，不另写一套。
+  const mount = (root) => {
+    const area = root.querySelector('#book-area')
+    let page = 1
+
+    const paint = () => {
+      const view = paginate(category.books, page, PAGE_SIZE)
+      page = view.page
+      area.innerHTML = `<div class="list">
+        ${view.items
           .map(
             (book) => `<button class="row" data-go="#/vault/${category.id}/${book.id}">
               <div class="row__main">
@@ -121,14 +132,29 @@ export function renderCategory(ctx, catId) {
               <div class="row__tail">→</div>
             </button>`,
           )
-          .join('')}
-      </div>
-    </div>
-  `
+          .join('')}</div>${pagerHtml(view)}`
+    }
+
+    root.addEventListener('click', (evt) => {
+      const act = evt.target.closest('[data-act]')?.dataset.act
+      if (act === 'page-prev') {
+        page -= 1
+        paint()
+        area.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      }
+      if (act === 'page-next') {
+        page += 1
+        paint()
+        area.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      }
+    })
+
+    paint()
+  }
 
   // 刊头放「位置」，doc-head 放「条目」—— 两处各写一次分类名会让人以为标题写重了。
   // 这也让放大后的刊头标题真正有用：它告诉你现在在哪一层。
-  return { title: '分类', sub: `${category.name} · ${category.count} 本词书`, html }
+  return { title: '分类', sub: `${category.name} · ${category.count} 本词书`, html, mount }
 }
 
 function formatSize(bytes) {
@@ -168,26 +194,31 @@ export function renderBook(ctx, catId, bookId) {
     const filter = root.querySelector('#word-filter')
     let entries = []
     let filtered = []
+    let page = 1
 
     const paint = () => {
       if (!filtered.length) {
         area.innerHTML = emptyState('没有匹配的词条', '清空筛选或换一本词书')
         return
       }
+      // 只渲染当前页：原先 map 整个 filtered，2798 词的书一次排 2798 行，
+      // 手机上首屏要等、滚动也拖。分页之后单页固定 50 行。
+      const view = paginate(filtered, page, PAGE_SIZE)
+      page = view.page
       area.innerHTML = `<div class="list">
-        ${filtered
+        ${view.items
           .map(
-            (entry, i) => `<button class="word-row" data-word-index="${i}">
+            (entry, i) => `<button class="word-row" data-word-index="${view.start + i}">
               <div class="word-row__main">
                 <div class="word-row__word">${escapeHtml(entry.word)}${
-                  store.findSaved(entry.word) ? ' <span class="text-ok" style="font-size:10px">✓</span>' : ''
+                  store.findSaved(entry.word) ? ' <span class="text-ok word-row__check">✓</span>' : ''
                 }</div>
                 <div class="word-row__meaning">${escapeHtml(oneLine(entry.meaning))}</div>
               </div>
               ${entry.phonetic ? `<div class="word-row__phon">${escapeHtml(entry.phonetic)}</div>` : ''}
             </button>`,
           )
-          .join('')}</div>`
+          .join('')}</div>${pagerHtml(view)}`
     }
 
     const load = async (force = false) => {
@@ -214,6 +245,17 @@ export function renderBook(ctx, catId, bookId) {
       const act = evt.target.closest('[data-act]')?.dataset.act
       if (act === 'reload-book') load(true)
       if (act === 'open-cards') ctx.go(`#/cards/${catId}/${bookId}`)
+      if (act === 'page-prev') {
+        page -= 1
+        paint()
+        // 翻页后回到列表顶部：否则停在上一页的滚动位置，看到的是本页中间
+        area.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      }
+      if (act === 'page-next') {
+        page += 1
+        paint()
+        area.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      }
 
       const wordBtn = evt.target.closest('[data-word-index]')
       if (wordBtn) {
@@ -227,6 +269,9 @@ export function renderBook(ctx, catId, bookId) {
     filter.addEventListener('input', () => {
       const q = filter.value.trim().toLowerCase()
       filtered = q ? entries.filter((e) => e.word.toLowerCase().includes(q)) : entries
+      // 筛选后必须回到第一页：否则保留原页码会越过新结果的末页，
+      // 用户看到「没有匹配」而其实有数据（paginate 会夹紧，但语义上应重置）
+      page = 1
       paint()
     })
 

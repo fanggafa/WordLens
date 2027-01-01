@@ -18,7 +18,7 @@
  * SW_VERSION 仍与 package.json 保持一致（有 check:sw 守着），
  * 它的作用从「刷新缓存的唯一手段」变成「让旧缓存被清掉」。*/
 
-const SW_VERSION = '1.1.0'
+const SW_VERSION = '1.2.0'
 
 const SHELL_CACHE = `wordlens-shell-${SW_VERSION}`
 const RAW_CACHE = `wordlens-raw-${SW_VERSION}`

@@ -28,8 +28,11 @@ html {
 
 body {
   font-family: var(--sans);
-  font-size: 15.5px;
-  line-height: 1.62;
+  /* 手机优先的产品，基准字号必须按「单手举着看」定，不是按桌面阅读定。
+   * 15.5px 在 375px 下每个汉字约 7px 宽，一屏塞 24 个字 —— 看久了眼睛发酸。
+   * 16.5px + 1.65 行高是普通正文在手机上的舒适区，也与 iOS 默认正文一致。*/
+  font-size: 16.5px;
+  line-height: 1.65;
   color: var(--c-text);
   background: var(--c-bg);
   -webkit-font-smoothing: antialiased;
@@ -114,9 +117,9 @@ body.is-bare .app-main {
 }
 
 .section__title {
-  font-size: 11.5px;
+  font-size: 13.5px;
   font-weight: 600;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--c-text);
   white-space: nowrap;
@@ -125,7 +128,7 @@ body.is-bare .app-main {
 .section__hint {
   flex: 1;
   min-width: 0;
-  font-size: 11.5px;
+  font-size: 13.5px;
   letter-spacing: 0.02em;
   color: var(--c-text-dim);
   overflow: hidden;
@@ -140,7 +143,7 @@ body.is-bare .app-main {
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 15px 16px;
+  padding: 16px;
   text-align: left;
   min-width: 0;
 }
@@ -151,7 +154,7 @@ body.is-bare .app-main {
 }
 
 .row__title {
-  font-size: 15px;
+  font-size: 16.5px;
   font-weight: 600;
   letter-spacing: 0.01em;
   overflow: hidden;
@@ -160,9 +163,9 @@ body.is-bare .app-main {
 }
 
 .row__desc {
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--c-text-dim);
-  margin-top: 3px;
+  margin-top: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -171,7 +174,7 @@ body.is-bare .app-main {
 .row__tail {
   flex-shrink: 0;
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--c-text-dim);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -190,11 +193,12 @@ body.is-bare .app-main {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 42px;
+  /* 46px：iOS HIG 的 44pt 是下限，留 2px 余量给边框与缩放动画 */
+  min-height: 46px;
   padding: 0 18px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--rule);
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
   white-space: nowrap;
@@ -211,9 +215,11 @@ body.is-bare .app-main {
 }
 
 .btn--sm {
-  min-height: 34px;
-  padding: 0 12px;
-  font-size: 12.5px;
+  /* 44px 是触控下限，小按钮也不能破 —— 「次要」说的是视觉分量，
+   * 不是「手指可以点不准」。实测 38px 在 320~430 六个尺寸下全部不达标。*/
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14.5px;
   letter-spacing: 0.05em;
 }
 
@@ -232,13 +238,13 @@ body.is-bare .app-main {
 .empty {
   padding: 44px 22px;
   text-align: center;
-  font-size: 13.5px;
+  font-size: 15px;
   color: var(--c-text-dim);
   line-height: 1.7;
 }
 
 .empty__title {
-  font-size: 15px;
+  font-size: 16.5px;
   font-weight: 600;
   color: var(--c-text);
   margin-bottom: 8px;
@@ -274,9 +280,11 @@ body.is-bare .app-main {
  * 检索框在词典里是索引线，加边框会把它变成另一个按钮。*/
 .input {
   width: 100%;
-  min-height: 40px;
-  padding: 8px 0;
-  font-size: 15px;
+  min-height: 44px;
+  padding: 9px 0;
+  /* 16px 是硬下限：iOS Safari 对 < 16px 的输入框会在聚焦时自动放大整页，
+   * 用户得手动缩回去 —— 这是输入框「一碰就跳」的根因。*/
+  font-size: 16px;
   color: var(--c-text);
   background: transparent;
   border: 0;

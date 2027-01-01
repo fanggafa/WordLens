@@ -188,3 +188,41 @@ export function pickRandom(entries, count, rand = Math.random) {
   }
   return pool.slice(0, Math.max(0, count))
 }
+
+/* ---------------- 分页（纯函数，可单测） ---------------- */
+
+/** 每页条数。50 是折中：
+ * - 单页 50 行 DOM，手机上滚到底约 8~10 屏，读完一段正好翻页；
+ * - 实测最大的词书有 2798 词（20 天背完四级核心词汇），原本一次全渲染；
+ *   50 条/页之后首屏只排 50 行，页码上限 56，翻页不会点到手软。
+ * 不继续加大：页数变少的同时单页 DOM 变长，首屏排版时间会明显上升，
+ * 而这正是要压下去的东西。*/
+export const PAGE_SIZE = 50
+
+/** 把列表切成一页。
+ * 越界页码一律夹到合法范围（`page` 为 0 / 负数 / 超过末页都不返回空列表）——
+ * 筛选后结果变少时页码会越界，若不夹紧，界面会显示「没有匹配」而其实有数据。*/
+export function paginate(items, page = 1, pageSize = PAGE_SIZE) {
+  const list = Array.isArray(items) ? items : []
+  // pageSize 非法（0 / 负数 / NaN / 非数字）时**回落到默认值**，不是夹成 1。
+  // 夹成 1 的话每页只剩一条 —— 词表会变成 2798 页，比不分页还糟。
+  // 这里踩过一次：`Math.max(1, Math.floor(-3) || PAGE_SIZE)` 里 -3 是 truthy，
+  // `||` 不生效，结果 size=1。测试守住了它（tests/catalog.test.js）。
+  const requested = Math.floor(Number(pageSize))
+  const size = Number.isFinite(requested) && requested >= 1 ? requested : PAGE_SIZE
+  const pageCount = Math.max(1, Math.ceil(list.length / size))
+  const wanted = Math.floor(Number(page)) || 1
+  const current = Math.min(Math.max(1, wanted), pageCount)
+  const start = (current - 1) * size
+  const slice = list.slice(start, start + size)
+  return {
+    items: slice,
+    page: current,
+    pageCount,
+    total: list.length,
+    start,
+    end: start + slice.length,
+    hasPrev: current > 1,
+    hasNext: current < pageCount,
+  }
+}
