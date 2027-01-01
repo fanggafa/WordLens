@@ -79,11 +79,41 @@ npm run next-version -- --write --type feat   # 还没提交时显式指定类�
 合并后**在 `main` 上**打附注标签：
 
 ```bash
-git tag -a v1.0.0 -m "v1.0.0：一句话说明"
-git push origin v1.0.0
+git tag -a v1.0.5 -m "v1.0.5：一句话说明"
+git push origin v1.0.5     # 一次多个：git push origin --tags
 ```
 
-用 `-a` 而不是轻量标签：附注标签是独立 git 对象，`git show v1.0.0` 能看到这次发布讲了什么。
+用 `-a` 而不是轻量标签：附注标签是独立 git 对象，`git show v1.0.5` 能看到这次发布讲了什么。
+
+#### tag 必须打在「版本号真正变更」的那条提交上
+
+不是「随便一个 main 上的提交」。`v1.0.4` 应该指向把 `package.json` 改成 `1.0.4`
+的那一次提交，这样 `git checkout v1.0.4` 拿到的就是那一版的真实代码。
+
+检查方法（不需要登录，也不依赖 GitHub API）：
+
+```bash
+# 每个 tag 指向的提交里，package.json 的版本号是否与 tag 名一致
+for t in $(git tag); do
+  sha=$(git rev-list -n 1 "$t")
+  echo "$t -> $(git show "$sha:package.json" | grep -m1 '\"version\"')"
+done
+```
+
+#### 现有标签（已补打）
+
+| tag | 版本 | 内容 |
+|---|---|---|
+| `v1.0.0` | 1.0.0 | 首个可运行版本 |
+| `v1.0.1` | 1.0.1 | Pages 部署自动开启 |
+| `v1.0.2` | 1.0.2 | 本地端口改为 5387 |
+| `v1.0.3` | 1.0.3 | Pages 顺序坑写入文档 |
+| `v1.0.4` | 1.0.4 | 修 CI 时区依赖 + 多时区守卫 |
+
+> **这五个是「事后补打」的，但日期未失真**：`v1.0.0`~`v1.0.4`
+> 全部是 2027-01-01 当天完成并推送的，补打时机器时间也是当天。
+> 这也是补打可接受的前提 —— 若历史版本跨了几个月，补打出来的 tag 日期是假的，
+> `git describe` / `git log --date-order` 之类会被误导，那种情况就不要补。
 
 > `scripts/next-version.mjs` **刻意不用 `git describe`** —— CI 是 `fetch-depth: 1` 的浅克隆，
 > 没有 tag 历史，`git describe` 必失败。
