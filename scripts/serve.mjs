@@ -16,7 +16,10 @@ import { dirname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PORT = Number(process.env.PORT || 5273)
+// 默认端口不取 5273：那台机器上已经有另一个项目占着它（同一个开发者常并行开几个前端），
+// 撞端口时报的是 EADDRINUSE，看起来像「服务器坏了」。5387 目前没有冲突；
+// 换机 / 换端口请用 PORT=xxxx npm run dev，不要改这个默认值。
+const PORT = Number(process.env.PORT || 5387)
 const HOST = process.env.HOST || '127.0.0.1'
 
 const MIME = {

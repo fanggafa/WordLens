@@ -16,12 +16,12 @@
 ## 快速开始
 
 ```bash
-npm run dev      # http://127.0.0.1:5273（零依赖静态服务器）
+npm run dev      # http://127.0.0.1:5387（零依赖静态服务器）
 ```
 
 | 命令 | 作用 |
 |---|---|
-| `npm run dev` | 本地预览（127.0.0.1:5273） |
+| `npm run dev` | 本地预览（127.0.0.1:5387；端口被占时用 `PORT=xxxx npm run dev`） |
 | `npm test` | `node --test`，不需要安装任何包 |
 | `npm run verify` | **提交前跑这个**：编码 + 目录 + SW + 测试 |
 | `npm run catalog` | 重生成 `data/catalog.json`（上游增书时用） |
