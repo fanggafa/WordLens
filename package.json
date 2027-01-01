@@ -1,7 +1,7 @@
 {
   "name": "wordlens",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "词镜 WordLens：英语词库 · 点读 · 跟读 · 间隔复习，液态玻璃主题的纯静态 PWA",
   "scripts": {

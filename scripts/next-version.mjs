@@ -24,7 +24,10 @@ const PKG = join(ROOT, 'package.json')
 const VALID_TYPES = new Set(['feat', 'fix', 'docs', 'chore', 'refactor', 'style', 'perf', 'test', 'content'])
 
 function git(args) {
-  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim()
+  // stderr 一律丢棓：findBaseline 会对根提交跑 `git show <sha>^:package.json`，
+  // 而根提交没有父提交，git 会往 stderr 写一行 `fatal: invalid object name`。
+  // 那是预期内的探测失败（已经被 try/catch 处理），漏出来只会让人以为脚本坏了。
+  return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
 }
 
 function arg(name) {

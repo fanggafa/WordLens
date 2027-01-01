@@ -31,7 +31,12 @@ jobs:
           cp -r index.html manifest.webmanifest sw.js css js data icons vendor _site/
           ls -la _site
 
+      # enablement: true 让这个 action 自己去把 Pages 的 Source 切成 GitHub Actions。
+      # 不写它的话，用户得在 Settings → Pages 里手动选一次，否则首次部署直接失败
+      # （报 “Get Pages site failed: Not Found”）—— 而这一步没人会记得。
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - uses: actions/upload-pages-artifact@v3
         with:
